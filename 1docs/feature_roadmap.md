@@ -62,7 +62,7 @@ ThamCentral, inspired by AllTrails and thecrag
 
 ────────────────────────────────
 
-## V2 — COMMUNITY MODE
+## V2 
 
 ### Accounts & Roles
 - User registration & login
@@ -76,6 +76,13 @@ ThamCentral, inspired by AllTrails and thecrag
 - Photo uploads
 - Edit request with approval flow
 - Change history
+
+### Changelog System
+- Dedicated cave_changelog table (cave_code, changed_by, changed_at, field_name, old_value, new_value, change_type)
+- Auto-log on every admin add/edit/delete
+- Changelog view in admin panel
+- Public changelog per cave on detail page
+- Generate summary report (X added, Y removed, Z modified between dates)
 
 ### Trip System (Digital)
 - Create trip
@@ -101,11 +108,33 @@ Display:
 - Leader
 - Callout time
 
+### Cave Detail Page additions
+- Seasonal warning field (e.g. "avoid June–October, flash flood risk")
+- Static emergency contact per cave (nearest park ranger number)
+
+### Trip PDF Generator additions
+- Emergency hotline reference card (1155, 1669, escalation order)
+- Personal emergency contact field
+- Callout buffer nudge/reminder text
+
+### Beginner Guide additions
+- Gear checklist (3 light sources, knee pads, gloves, lighter for CO2)
+- SRT gear buying guide (cheapest options, group order tip for shipping)
+- Dry caves only filter/badge for absolute beginners
+- Safety basics section (rainy season, bad air warning signs)
+
+### New: Emergency Contact Reference Page
+- Static page: 1155 vs 1669 vs park office — who to call first
+- English language availability notes per service
+- How Thai rescue escalation works (provincial plan → ambulance → helicopter)
+- Honest caveat: no formal cave rescue team in Thailand
+
+### User Account additions 
+- Save/bookmark favourite caves (requires user account)
+
 ────────────────────────────────
 
-# OPTIONAL FOR RESUME OR PROFESSOR ASKED FOR IT
-
-## V3 — TRUST / REPUTATION SYSTEM
+## V3 
 
 ### User Expedition Profile
 - Caves completed (verified by trip leader)
@@ -122,9 +151,6 @@ Display:
 - Leader endorsement
 - Verified participation records
 - Experience level (calculated)
-
-### Trip Safety Matching
-- Leader can view member skill compatibility
 
 ────────────────────────────────
 
@@ -143,18 +169,7 @@ Display:
 - Biodiversity search
 - Region biodiversity view
 
-────────────────────────────────
 
-## V5 — CAVE CENTRAL PLATFORM
-
-### Community Infrastructure
-- Forum / knowledge archive
-- Expedition reports
-- National activity feed
-
-### Conservation & Access Control
-- Sensitive cave protection
-- Restricted coordinates system
 
 ### Field Use
 - Mobile-first UI
