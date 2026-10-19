@@ -145,7 +145,7 @@ function loadMarkers(caves) {
       ) // Make tooltip disappears when click marker
       .bindPopup(
         `
-        <b>${cave.cave_code} ${cave.cave_name} </b><br>
+        <a href="/pages_html/cavepage.html?code=${cave.cave_code}"> <b>${cave.cave_code} ${cave.cave_name} </b></a><br>
         ${cave.cave_locality}, ${cave.cave_province}<br>
         Exploration status: ${cave.cave_exploration_status}<br>
         Perspect: ${cave.cave_perspect === null ? "Unknown" : cave.cave_perspect}<br>
