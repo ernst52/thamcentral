@@ -1,62 +1,70 @@
-# ThamCentral (Currently Prototype)
+# ThamCentral
 
-A cave discovery and trip planning platform for the Thai caving community because planning trips in LINE and digging through KMZ files is a terrible way to go underground.
+ระบบเว็บภายในของ Chiang Mai Caving Club ช่วยให้สมาชิกค้นหาถ้ำ ดูข้อมูลบนแผนที่ และวางแผนทริปได้ในที่เดียว
 
-## Contents
+## 1. ภาพรวมโครงงาน
 
-* `backend/` — Express.js REST API with PostgreSQL
+- รหัสทีม ENGSE601: T15
+- ระบบทำอะไร (2–3 ประโยค):
+  ThamCentral เป็นเว็บแอปภายในของ Chiang Mai Caving Club ให้สมาชิกค้นหาและกรองถ้ำตามความยาว ความลึก และจังหวัด ดูตำแหน่งบนแผนที่พร้อมคำเตือนพื้นที่อ่อนไหว โดยแปลงข้อมูลจากไฟล์ KML เป็นฐานข้อมูล PostgreSQL ที่ค้นหาได้ นอกจากนี้สมาชิกเสนอแก้ไขข้อมูลผ่านการอนุมัติและสร้าง PDF สรุปทริปได้
+- ผู้ใช้หลัก: สมาชิกชมรม (มือใหม่และมีประสบการณ์) ผู้ให้ข้อมูล และผู้ดูแลระบบ
+- หน่วยงานหรือผู้ใช้จริงที่ร่วมโครงงาน (ไม่ใส่ชื่อบุคคล): Chiang Mai Caving Club กลุ่มสมาชิกสำรวจถ้ำภาคเหนือ
+- สถานะตอนนี้ (Sprint และส่วนที่ทำเสร็จแล้ว):
+    - Sprint ปัจจุบันและสิ่งที่กำลังทำ:กำลังพัฒนาหน้า Cave Detail Page โดยดึงข้อมูลถ้ำรายถ้ำจาก REST API ผ่าน cave code ที่ส่งมาทาง URL query parameter และแสดงผลบนหน้าเว็บด้วย Vanilla JS
+    - ส่วนที่ทำเสร็จแล้ว:
+        - โครงสร้างโปรเจกต์แบบ N-tier (`routes` → `controllers` → `services` → `models`)
+        - เชื่อมต่อ PostgreSQL ผ่าน `pg` Pool พร้อม schema ถ้ำครบถ้วน
+        - นำเข้าข้อมูลถ้ำ 6,196 รายการจากไฟล์ KML เข้าสู่ฐานข้อมูล
+        - REST API: `GET /api/caves` (filtering, sorting, pagination), `GET /api/caves/:code`, `GET /api/caves/map`
+        - หน้าแผนที่ interactive ด้วย Leaflet.js แสดง marker ครบทุกถ้ำ พร้อม tooltip และ popup
+        - ระบบกรองข้อมูลบนแผนที่ตามความยาวและความลึก
+        - หน้า Cave Detail Page (กำลังพัฒนา)
+- การทดสอบที่มีอยู่แล้ว: ยังไม่มี
+- ระบบที่ deploy แล้ว (URL ถ้ายังไม่มี เขียนว่ายังไม่มี): ยังไม่มี
 
-* `backend/scripts/` — KML importer, seeder, and schema
+## 2. ทีมและหน้าที่
 
-* `backend/src/` — Routes, controllers, services, models, and middleware
+| สมาชิก | GitHub | บทบาทในโครงงาน | ฟีเจอร์หรือโมดูลที่รับผิดชอบ | งาน V&V ที่รับผิดชอบ |
+|---|---|---|---|---|
+| ปลา | @ernst52 | หัวหน้าทีม, Backend | ฐานข้อมูล, นำเข้า KML, REST API, Access Gate, จัดการบัญชี, Admin Panel | unit/integration test ฝั่ง API, ทดสอบความปลอดภัย (ยิง route ไม่มี token, SQL injection), review โค้ดส่วนระดับ 3 |
+| จ้อง | @siri-se | Frontend | หน้าแรก, แผนที่, หน้ารายละเอียดถ้ำ, หน้า login/ข้อกำหนด, แบนเนอร์เตือน, UI ทริปและ PDF | ทดสอบ system ฝั่ง UI (responsive ≥ 360px, คำเตือนแสดงครบ), ตรวจ PDF, เก็บแบบสอบถาม UAT |
 
-* `1docs/` — Feature roadmap, pain points doc, and raw KML cave data
+- อาจารย์ที่ปรึกษาโครงงาน: ธนิต เกตุแก้ว
 
-* `frontend/` — HTML, CSS, JS pages (in progress)
+## 3. เทคโนโลยีและการรันระบบ
 
-* `README.md` — The thing you're reading right now.
+- ภาษา เฟรมเวิร์ก และฐานข้อมูล: JavaScript, Node.js/Express (backend), HTML/CSS/JavaScript + Leaflet (frontend), PostgreSQL
+- บริการภายนอกที่ระบบใช้: บริการแผนที่ภาพพื้นหลัง (map tile) สำหรับ Leaflet ไม่มีบริการอีเมลหรือล็อกอินภายนอก
+- สิ่งที่ต้องติดตั้งก่อน: Node.js, PostgreSQL
 
-## Tech Stack
+ติดตั้งและรันบนเครื่องตัวเอง
 
-* **Backend** — Node.js, Express.js
-* **Database** — PostgreSQL (`pg`)
-* **Auth** — JWT + bcrypt
-* **Data pipeline** — KML/XML → fast-xml-parser → PostgreSQL
-* **Validation** — Joi
-* **Security** — Helmet, CORS, cookie-parser
+```bash
+cp .env.example .env     # แก้ค่า DB และ JWT secret ในไฟล์ .env
+npm install
+# สร้างฐานข้อมูลและตารางตามสคริปต์ใน [โฟลเดอร์ schema/migration]
+npm run dev
+```
 
-## API
+รันชุดทดสอบ 
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/cave` | Get caves with optional filters |
-| GET | `/api/cave/:code` | Get a single cave by code |
+ยังไม่มี
 
-### Query Parameters for `GET /api/cave`
+## 4. เอกสารของโครงงาน
 
-| Param | Type | Description |
-|-------|------|-------------|
-| `name` | string | Filter by name (partial, case-insensitive) |
-| `code` | string | Filter by cave code |
-| `province` | string | Filter by province |
-| `length_min` | number | Minimum length (m) |
-| `length_max` | number | Maximum length (m) |
-| `depth_min` | number | Minimum depth (m) |
-| `depth_max` | number | Maximum depth (m) |
-| `sort` | string | Sort field: `cave_length`, `cave_depth`, `cave_id` |
-| `order` | string | `asc` or `desc` |
-| `pageSize` | number | Results per page (default: 20) |
-| `currentPage` | number | Page number (default: 1) |
+| เอกสาร | ไฟล์ใน repo | ฉบับหรือสถานะ |
+|---|---|---|
+| แบบเสนอโครงงาน | [docs/srs/proposal.pdf](docs/srs/proposal.pdf) | [ร่าง / 1.0] |
+| SRS และ RTM | [docs/srs/STS-T15.pdf](docs/srs/STS-T15.pdf) | [ร่าง / 1.0 (tag srs-v1.0)] |
+| เอกสารออกแบบ | [docs/design/](docs/design/) | [ยังไม่ได้ทำ] |
+| V&V Profile | [docs/vv/00-vv-profile.md](docs/vv/00-vv-profile.md) | [ร่าง] |
+| V&V Strategy | [docs/vv/02-vv-strategy.md](docs/vv/02-vv-strategy.md) | [ร่าง] |
+| จุดตรวจ CP1–CP5 | [docs/vv/](docs/vv/) | CP1 [ยังไม่ได้ทำ] · CP2–CP5 ยังไม่ถึงกำหนด |
 
-## Roadmap
+## 5. การทำงานร่วมกันและการแจ้งข้อบกพร่อง
 
-| Version | Focus |
-|---------|-------|
-| **V1** | Cave database, map, search & filters, trip PDF generator, admin panel |
-| **V2** | Accounts, community contributions, digital trip system with status lifecycle |
-### Optonal for resume, unless professor wanted it
-| Version | Focus |
-|---------|-------|
-| **V3** | Trust & reputation system, skill profiles, trip safety matching |
-| **V4** | Biodiversity & fauna data, book digitization pipeline |
-| **V5** | Forum, conservation tools, public API, offline mobile support |
+- branch หลัก: `main`
+- วิธีรวมโค้ด: ทำใน branch แยก เปิด pull request ให้เพื่อนรีวิวก่อน merge ส่วนที่เป็นระดับ 3 (Access Gate, land_status/คำเตือน, approval flow) ต้องมีผู้รีวิว 2 คน
+- CI ที่รันทุก pull request: ยังไม่มี [หรือ GitHub Actions รัน `node --test` ถ้าตั้งแล้ว]
+- แจ้งข้อบกพร่อง: เปิด issue ติดป้าย `type:defect` กับป้ายความรุนแรงหนึ่งป้าย `severity:critical`, `severity:major` หรือ `severity:minor`
+- รุ่นของเอกสาร: ใช้ git tag เช่น `srs-v1.0`, `srs-v1.1`
