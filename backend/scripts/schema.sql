@@ -35,6 +35,43 @@ BEFORE UPDATE ON caves
 FOR EACH ROW
 EXECUTE FUNCTION update_updated_at();
 
+-- USERS
+CREATE TABLE users(
+    user_id SERIAL PRIMARY KEY,
+    user_username VARCHAR(50) UNIQUE NOT NULL, -- login name
+    user_display_name VARCHAR(100), -- shown on profile / trips
+    user_password_hash VARCHAR(255), -- NULL until activated with invite code
+    user_role VARCHAR(15) NOT NULL DEFAULT 'MEMBER' CHECK (user_role IN ('MEMBER','CONTRIBUTOR','ADMIN')),
+    user_status VARCHAR(15) NOT NULL DEFAULT 'PENDING' CHECK (user_status IN ('PENDING','ACTIVE','SUSPENDED','REVOKED')),
+    user_created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- INVITE CODES
+CREATE TABLE invite_codes(
+    invite_id SERIAL PRIMARY KEY,
+    invite_code VARCHAR(32) UNIQUE NOT NULL, -- random code admin gives to member
+    invite_user_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE, -- account this code activates
+    invite_created_by INT REFERENCES users(user_id), -- admin who made it
+    invite_expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    invite_used_at TIMESTAMP WITH TIME ZONE, -- NULL = not used yet
+    invite_created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- TERMS OF USE
+CREATE TABLE terms_versions(
+    terms_id SERIAL PRIMARY KEY,
+    terms_version VARCHAR(10) UNIQUE NOT NULL, -- '1.0', '1.1'
+    terms_content TEXT NOT NULL, -- the terms text shown to user
+    terms_published_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() -- latest one = current version
+);
+
+CREATE TABLE terms_acceptances(
+    acceptance_id SERIAL PRIMARY KEY,
+    acceptance_user_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    acceptance_terms_id INT NOT NULL REFERENCES terms_versions(terms_id),
+    acceptance_accepted_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    UNIQUE (acceptance_user_id, acceptance_terms_id) -- can't accept same version twice
+);
 
 --Haversine for later
 
