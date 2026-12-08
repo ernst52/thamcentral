@@ -27,3 +27,7 @@ coverage/
 # Data folders
 content/
 uploads/
+
+# Claude
+.claude/
+CLAUDE.md
