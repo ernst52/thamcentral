@@ -9,6 +9,7 @@ import cors from 'cors'; // For connecting frontend and backend
 dotenv.config(); // Loads env file into process.env
 import pool from './src/config/db.js'; // Pool, so every request won't opens a brand new connection
 import caveRouter from './src/routes/caveRoute.js'
+import authRouter from './src/routes/authRoute.js'
 import { errorHandler } from './src/middleware/errorHandler.js';
 
 const app = express(); // Using express
@@ -35,6 +36,9 @@ app.use(cors({
 
 // Cave
 app.use('/api/cave', caveRouter);
+
+// Auth
+app.use('/api/auth', authRouter);
 
 // Error handler
 app.use(errorHandler)

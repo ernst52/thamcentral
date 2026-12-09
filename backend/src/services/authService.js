@@ -1,0 +1,31 @@
+import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
+import { getUserByUsername } from '../models/userModel.js';
+
+export async function login(username, password) {
+    const user = await getUserByUsername(username);
+
+    // Same message for wrong username and wrong password, so attackers can't tell which usernames exist
+    const passwordOk = user && user.user_password_hash && await bcrypt.compare(password, user.user_password_hash);
+    if (!passwordOk) {
+        const err = new Error('Invalid username or password');
+        err.status = 401;
+        throw err;
+    }
+
+    // Only checked after the password is right, so status isn't revealed to guessers (FR-05.02)
+    if (user.user_status !== 'ACTIVE') {
+        const err = new Error(`Account is ${user.user_status.toLowerCase()}`);
+        err.status = 403;
+        throw err;
+    }
+
+    const token = jwt.sign(
+        { id: user.user_id, role: user.user_role },
+        process.env.JWT_SECRET,
+        { expiresIn: process.env.JWT_EXPIRES_IN || '8h' }
+    );
+
+    const { user_password_hash, ...safeUser } = user; // never send the hash out
+    return { token, user: safeUser };
+}

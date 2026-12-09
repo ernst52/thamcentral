@@ -1,0 +1,48 @@
+import { login } from '../services/authService.js';
+
+const isProd = process.env.NODE_ENV === 'production';
+
+export async function conLogin(req, res, next) {
+    try {
+        const { username, password } = req.body;
+        if (!username || !password) {
+            const err = new Error('Username and password are required');
+            err.status = 400;
+            return next(err);
+        }
+
+        const { token, user } = await login(username, password);
+
+        res.cookie('jwt', token, {  // name must be 'jwt', auth.js reads req.cookies.jwt
+            httpOnly: true,         // JS in the browser can't read it (stops XSS token theft)
+            secure: isProd,         // HTTPS only in production
+            sameSite: isProd ? 'none' : 'lax', // 'none' needed later: Vercel frontend + home server backend are different sites
+            maxAge: 8 * 60 * 60 * 1000 // 8h, same as JWT_EXPIRES_IN
+        });
+
+        console.log(`User ${user.user_username} logged in`);
+        res.status(200).json({
+            success: true,
+            data: user // no token in body, it's in the cookie
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+export async function conLogout(req, res, next) {
+    try {
+        res.clearCookie('jwt', {  // options must match the ones used in res.cookie, or browser won't clear it
+            httpOnly: true,
+            secure: isProd,
+            sameSite: isProd ? 'none' : 'lax'
+        });
+
+        res.status(200).json({
+            success: true,
+            message: 'Logged out'
+        });
+    } catch(err) {
+        next(err)
+    }
+}
