@@ -1,22 +1,53 @@
 import jwt from 'jsonwebtoken';
+import { getUserById } from '../models/userModel.js';
 
 // Its just for checking if you have token or not, for protecting CRUD
+// Checks token is real AND account is still ACTIVE on every request (FR-05.02, FR-05.04, NFR-01)
 export async function authMiddleware(req, res, next) {
-    const token  = req.cookies.jwt; 
+    const token = req.cookies.jwt;
     if (!token) {
-        const err = new Error ("No token, unauthorized");
+        const err = new Error("No token, unauthorized");
         err.status = 401;
         return next(err); // return so it stops here.
     }
+
+    let decoded;
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET); // It's to verify if the token is real or not, check if the same from jwtutils that got stamped SECRET
-        // prevents fake injected jwt token
-        req.admin = decoded; // req.admin ends up being { id: adminId }. You could name it anything req.nigga, req.potato, whatever. It's just a way to pass the decoded token data forward 
-        next(); 
+        decoded = jwt.verify(token, process.env.JWT_SECRET); // fake, tampered or expired token throws here
     } catch (err) {
-        err.status = 401; // Add this, can't be empty. A tampered/expired token will behave differently than a server error.
-        next(err);
+        err.status = 401;
+        return next(err);
+    }
+
+    try {
+        // Look up user fresh from DB, so suspending/revoking works instantly, not after token expires
+        const user = await getUserById(decoded.id);
+        if (!user) {
+            const err = new Error("User not found");
+            err.status = 401;
+            return next(err);
+        }
+        if (user.user_status !== 'ACTIVE') {
+            const err = new Error(`Account is ${user.user_status.toLowerCase()}`);
+            err.status = 403;
+            return next(err);
+        }
+
+        req.user = user; // { user_id, user_username, user_role, ... } for later controllers to use
+        next();
+    } catch (err) {
+        next(err); // DB error stays 500, not 401
     }
 }
 
-// TODO: add JWT_SECRET in .env
+// Use AFTER authMiddleware. Example: router.post('/', authMiddleware, requireRole('ADMIN'), conCreateCave)
+export function requireRole(...roles) {
+    return (req, res, next) => {
+        if (!req.user || !roles.includes(req.user.user_role)) {
+            const err = new Error("Forbidden, insufficient role");
+            err.status = 403;
+            return next(err);
+        }
+        next();
+    };
+}

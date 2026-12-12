@@ -10,3 +10,12 @@ export async function getUserByUsername(username) {
     );
     return result.rows[0]; // undefined if not found
 }
+
+export async function getUserById(id) {
+    const result = await pool.query(
+        `SELECT user_id, user_username, user_display_name, user_role, user_status
+         FROM users WHERE user_id = $1`,
+        [id]
+    );
+    return result.rows[0]; // undefined if not found
+}

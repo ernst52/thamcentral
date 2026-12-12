@@ -11,6 +11,7 @@ import pool from './src/config/db.js'; // Pool, so every request won't opens a b
 import caveRouter from './src/routes/caveRoute.js'
 import authRouter from './src/routes/authRoute.js'
 import { errorHandler } from './src/middleware/errorHandler.js';
+import { authMiddleware } from './src/middleware/auth.js';
 
 const app = express(); // Using express
 app.use(helmet({
@@ -35,7 +36,7 @@ app.use(cors({
 // MAIN
 
 // Cave
-app.use('/api/cave', caveRouter);
+app.use('/api/cave', authMiddleware, caveRouter);
 
 // Auth
 app.use('/api/auth', authRouter);
