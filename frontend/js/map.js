@@ -110,6 +110,7 @@ async function loadCaves() {
     const res = await fetch(`${url}`, {
       credentials: "include",
     });
+    if (res.status === 401 || res.status === 403) return window.location.href = 'login.html'; // not logged in or account blocked
     if (!res.ok) throw new Error("Data not found LOL");
     const data = await res.json();
     const caves = data.data;
