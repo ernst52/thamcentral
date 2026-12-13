@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { getUserById } from '../models/userModel.js';
+import { fetchTermsStatus } from '../services/termsService.js';
 
 // Its just for checking if you have token or not, for protecting CRUD
 // Checks token is real AND account is still ACTIVE on every request (FR-05.02, FR-05.04, NFR-01)
@@ -50,4 +51,19 @@ export function requireRole(...roles) {
         }
         next();
     };
+}
+
+// Use AFTER authMiddleware. Blocks access until user accepted CURRENT terms version (FR-05.14)
+export async function requireTerms(req, res, next) {
+    try {
+        const { accepted } = await fetchTermsStatus(req.user.user_id);
+        if (!accepted) {
+            const err = new Error("Terms not accepted");
+            err.status = 403;
+            return next(err);
+        }
+        next();
+    } catch (err) {
+        next(err);
+    }
 }
