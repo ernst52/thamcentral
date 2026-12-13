@@ -20,6 +20,15 @@ export async function getUserById(id) {
     return result.rows[0]; // undefined if not found
 }
 
+export async function getAllUsers() {
+    const result = await pool.query(
+        `SELECT user_id, user_username, user_display_name, user_role, user_status, user_created_at
+         FROM users
+         ORDER BY user_created_at DESC`
+    );
+    return result.rows; // newest first, no password hashes
+}
+
 // POST
 // User + invite in ONE transaction: if the invite insert fails, the user isn't left behind half-made
 export async function createUserWithInvite(username, displayName, role, code, expiresAt, createdBy) {
@@ -96,4 +105,25 @@ export async function activateUserWithInvite(code, passwordHash) {
     } finally {
         client.release();
     }
+}
+
+// PATCH
+export async function updateUserStatus(id, status) {
+    const result = await pool.query(
+        `UPDATE users SET user_status = $1
+         WHERE user_id = $2
+         RETURNING user_id, user_username, user_display_name, user_role, user_status`,
+        [status, id]
+    );
+    return result.rows[0]; // undefined if user not found
+}
+
+export async function updateUserRole(id, role) {
+    const result = await pool.query(
+        `UPDATE users SET user_role = $1
+         WHERE user_id = $2
+         RETURNING user_id, user_username, user_display_name, user_role, user_status`,
+        [role, id]
+    );
+    return result.rows[0]; // undefined if user not found
 }
