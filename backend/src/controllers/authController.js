@@ -1,4 +1,4 @@
-import { login } from '../services/authService.js';
+import { login, activate } from '../services/authService.js';
 
 const isProd = process.env.NODE_ENV === 'production';
 
@@ -41,6 +41,27 @@ export async function conLogout(req, res, next) {
         res.status(200).json({
             success: true,
             message: 'Logged out'
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+export async function conActivate(req, res, next) {
+    try {
+        const { code, password } = req.body;
+        if (!code || !password) {
+            const err = new Error('Invite code and password are required');
+            err.status = 400;
+            return next(err);
+        }
+
+        const user = await activate(code, password);
+
+        console.log(`User ${user.user_username} activated`);
+        res.status(200).json({
+            success: true,
+            data: user
         });
     } catch(err) {
         next(err)

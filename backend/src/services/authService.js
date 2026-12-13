@@ -1,7 +1,8 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
-import { getUserByUsername } from '../models/userModel.js';
+import { getUserByUsername, activateUserWithInvite } from '../models/userModel.js';
 
+// LOGIN
 export async function login(username, password) {
     const user = await getUserByUsername(username);
 
@@ -28,4 +29,24 @@ export async function login(username, password) {
 
     const { user_password_hash, ...safeUser } = user; // never send the hash out
     return { token, user: safeUser };
+}
+
+// ACTIVATE CODE
+export async function activate(code, password) {
+    if (password.length < 8) {
+        const err = new Error('Password must be at least 8 characters');
+        err.status = 400;
+        throw err;
+    }
+
+    const hash = await bcrypt.hash(password, 10); // member sets their OWN password (FR-05.06)
+    const user = await activateUserWithInvite(code, hash);
+
+    if (!user) {
+        const err = new Error('Invalid or expired invite code');
+        err.status = 400;
+        throw err;
+    }
+
+    return user;
 }

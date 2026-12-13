@@ -10,6 +10,7 @@ dotenv.config(); // Loads env file into process.env
 import pool from './src/config/db.js'; // Pool, so every request won't opens a brand new connection
 import caveRouter from './src/routes/caveRoute.js'
 import authRouter from './src/routes/authRoute.js'
+import adminRouter from './src/routes/adminRoute.js'
 import { errorHandler } from './src/middleware/errorHandler.js';
 import { authMiddleware } from './src/middleware/auth.js';
 
@@ -40,6 +41,9 @@ app.use('/api/cave', authMiddleware, caveRouter);
 
 // Auth
 app.use('/api/auth', authRouter);
+
+// Admin
+app.use('/api/admin', adminRouter);
 
 // Error handler
 app.use(errorHandler)

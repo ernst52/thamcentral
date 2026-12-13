@@ -19,3 +19,81 @@ export async function getUserById(id) {
     );
     return result.rows[0]; // undefined if not found
 }
+
+// POST
+// User + invite in ONE transaction: if the invite insert fails, the user isn't left behind half-made
+export async function createUserWithInvite(username, displayName, role, code, expiresAt, createdBy) {
+    const client = await pool.connect(); // transaction needs one dedicated connection, not the pool
+    try {
+        await client.query('BEGIN');
+
+        const userResult = await client.query(
+            `INSERT INTO users (user_username, user_display_name, user_role, user_status)
+             VALUES ($1, $2, $3, 'PENDING')
+             RETURNING user_id, user_username, user_display_name, user_role, user_status`,
+            [username, displayName, role]
+        );
+        const user = userResult.rows[0];
+
+        await client.query(
+            `INSERT INTO invite_codes (invite_code, invite_user_id, invite_created_by, invite_expires_at)
+             VALUES ($1, $2, $3, $4)`,
+            [code, user.user_id, createdBy, expiresAt]
+        );
+
+        await client.query('COMMIT');
+        return user;
+    } catch (err) {
+        await client.query('ROLLBACK'); // undo the user insert too
+        throw err;
+    } finally {
+        client.release(); // give connection back to pool, ALWAYS
+    }
+}
+
+// PATCH
+// Check code + set password + mark code used, all in ONE transaction (FR-05.05–07)
+export async function activateUserWithInvite(code, passwordHash) {
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+
+        // FOR UPDATE locks this invite row, so two people using the same code at the same time can't both succeed
+        const inviteResult = await client.query(
+            `SELECT i.invite_id, i.invite_user_id
+             FROM invite_codes i
+             JOIN users u ON u.user_id = i.invite_user_id
+             WHERE i.invite_code = $1
+               AND i.invite_used_at IS NULL
+               AND i.invite_expires_at > NOW()
+               AND u.user_status = 'PENDING'
+             FOR UPDATE OF i`,
+            [code]
+        );
+        const invite = inviteResult.rows[0];
+        if (!invite) {
+            await client.query('ROLLBACK');
+            return undefined; // invalid, used, or expired
+        }
+
+        const userResult = await client.query(
+            `UPDATE users SET user_password_hash = $1, user_status = 'ACTIVE'
+             WHERE user_id = $2
+             RETURNING user_id, user_username, user_display_name, user_role, user_status`,
+            [passwordHash, invite.invite_user_id]
+        );
+
+        await client.query(
+            `UPDATE invite_codes SET invite_used_at = NOW() WHERE invite_id = $1`, // single-use (FR-05.07)
+            [invite.invite_id]
+        );
+
+        await client.query('COMMIT');
+        return userResult.rows[0];
+    } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+    } finally {
+        client.release();
+    }
+}
