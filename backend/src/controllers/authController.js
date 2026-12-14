@@ -1,4 +1,4 @@
-import { login, activate } from '../services/authService.js';
+import { login, activate, resetPassword } from '../services/authService.js';
 
 const isProd = process.env.NODE_ENV === 'production';
 
@@ -59,6 +59,27 @@ export async function conActivate(req, res, next) {
         const user = await activate(username, code, password);
 
         console.log(`User ${user.user_username} activated`);
+        res.status(200).json({
+            success: true,
+            data: user
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+export async function conResetPassword(req, res, next) {
+    try {
+        const { username, code, password } = req.body;
+        if (!username || !code || !password) {
+            const err = new Error('Username, reset code and password are required');
+            err.status = 400;
+            return next(err);
+        }
+
+        const user = await resetPassword(username, code, password);
+
+        console.log(`User ${user.user_username} reset their password`);
         res.status(200).json({
             success: true,
             data: user

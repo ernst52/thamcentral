@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { createUserWithInvite, getAllUsers, getUserById, updateUserStatus, updateUserRole } from '../models/userModel.js';
+import { createUserWithInvite, createResetCode, revokeUnusedCodes, getAllUsers, getUserById, updateUserStatus, updateUserRole } from '../models/userModel.js';
 
 const ROLES = ['MEMBER', 'CONTRIBUTOR', 'ADMIN'];
 const CODE_HOURS = 72; // BRL-02: invite and reset codes expire after 72 hours
@@ -78,4 +78,34 @@ export async function changeUserRole(targetId, role, adminId) {
     }
     await getTargetUser(targetId, adminId);
     return await updateUserRole(targetId, role); // FR-05.11
+}
+
+// POST
+// Admin gives a member a one-time code to set a new password (FR-05.17)
+export async function issueResetCode(targetId, adminId) {
+    const user = await getTargetUser(targetId, adminId); // same checks: not self, exists, not revoked
+    if (user.user_status !== 'ACTIVE') { // PENDING still has its invite code, SUSPENDED can't log in anyway
+        const err = new Error('Reset codes can only be issued to active accounts');
+        err.status = 409;
+        throw err;
+    }
+
+    const code = crypto.randomBytes(8).toString('hex');
+    const expiresAt = new Date(Date.now() + CODE_HOURS * 60 * 60 * 1000); // same 72h as invites (BRL-02)
+
+    await createResetCode(user.user_id, code, expiresAt, adminId); // also revokes their old unused codes
+    return { user, code, expiresAt };
+}
+
+// PATCH
+// Admin cancels a code before it's used, e.g. given to the wrong person (FR-05.18)
+export async function revokeUserCodes(targetId, adminId) {
+    const user = await getTargetUser(targetId, adminId); // not self, exists, not revoked
+    const revoked = await revokeUnusedCodes(user.user_id);
+    if (revoked.length === 0) {
+        const err = new Error('User has no unused codes to revoke');
+        err.status = 404;
+        throw err;
+    }
+    return { user, revoked };
 }

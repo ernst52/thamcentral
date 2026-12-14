@@ -1,4 +1,4 @@
-import { createInvite, listUsers, changeUserStatus, changeUserRole } from '../services/adminService.js';
+import { createInvite, listUsers, changeUserStatus, changeUserRole, issueResetCode, revokeUserCodes } from '../services/adminService.js';
 
 // POST
 export async function conCreateInvite(req, res, next) {
@@ -18,6 +18,31 @@ export async function conCreateInvite(req, res, next) {
             data: {
                 user,
                 inviteCode: code, // shown ONCE, admin passes it to the member
+                expiresAt
+            }
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+export async function conIssueResetCode(req, res, next) {
+    try {
+        const id = parseInt(req.params.id);
+        if (!id) {
+            const err = new Error('Invalid user id');
+            err.status = 400;
+            return next(err);
+        }
+
+        const { user, code, expiresAt } = await issueResetCode(id, req.user.user_id);
+
+        console.log(`Reset code issued for ${user.user_username} by admin ${req.user.user_username}`);
+        res.status(201).json({
+            success: true,
+            data: {
+                username: user.user_username,
+                resetCode: code, // shown ONCE, admin passes it to the member
                 expiresAt
             }
         });
@@ -76,6 +101,30 @@ export async function conUpdateRole(req, res, next) {
         res.status(200).json({
             success: true,
             data: user
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+export async function conRevokeCodes(req, res, next) {
+    try {
+        const id = parseInt(req.params.id);
+        if (!id) {
+            const err = new Error('Invalid user id');
+            err.status = 400;
+            return next(err);
+        }
+
+        const { user, revoked } = await revokeUserCodes(id, req.user.user_id);
+
+        console.log(`Admin ${req.user.user_username} revoked ${revoked.length} code(s) for ${user.user_username}`);
+        res.status(200).json({
+            success: true,
+            data: {
+                username: user.user_username,
+                revoked // [{ invite_id, invite_type }], never the code itself
+            }
         });
     } catch(err) {
         next(err)

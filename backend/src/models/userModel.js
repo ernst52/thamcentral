@@ -60,6 +60,38 @@ export async function createUserWithInvite(username, displayName, role, code, ex
     }
 }
 
+// Reset code for an existing user (FR-05.17): revoke their old unused codes, then add the new one, in ONE transaction
+export async function createResetCode(userId, code, expiresAt, createdBy) {
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+
+        // Only one working code per user at a time: any unused, unrevoked code is cancelled first
+        await client.query(
+            `UPDATE invite_codes SET invite_revoked_at = NOW()
+             WHERE invite_user_id = $1
+               AND invite_used_at IS NULL
+               AND invite_revoked_at IS NULL`,
+            [userId]
+        );
+
+        const result = await client.query(
+            `INSERT INTO invite_codes (invite_code, invite_user_id, invite_created_by, invite_expires_at, invite_type)
+             VALUES ($1, $2, $3, $4, 'RESET')
+             RETURNING invite_id, invite_type, invite_expires_at`,
+            [code, userId, createdBy, expiresAt]
+        );
+
+        await client.query('COMMIT');
+        return result.rows[0];
+    } catch (err) {
+        await client.query('ROLLBACK'); // old codes stay valid if the insert fails
+        throw err;
+    } finally {
+        client.release();
+    }
+}
+
 // PATCH
 // Check code + set password + mark code used, all in ONE transaction (FR-05.05–07)
 export async function activateUserWithInvite(username, code, passwordHash) {
@@ -110,6 +142,54 @@ export async function activateUserWithInvite(username, code, passwordHash) {
     }
 }
 
+// Check reset code + set new password + mark code used, all in ONE transaction (FR-05.17)
+export async function resetPasswordWithCode(username, code, passwordHash) {
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+
+        const codeResult = await client.query(
+            `SELECT i.invite_id, i.invite_user_id
+             FROM invite_codes i
+             JOIN users u ON u.user_id = i.invite_user_id
+             WHERE i.invite_code = $1
+               AND u.user_username = $2
+               AND i.invite_type = 'RESET'           -- invite codes can't reset passwords
+               AND i.invite_used_at IS NULL
+               AND i.invite_revoked_at IS NULL
+               AND i.invite_expires_at > NOW()
+               AND u.user_status = 'ACTIVE'          -- suspended/revoked mid-way = code stops working
+             FOR UPDATE OF i`,
+            [code, username]
+        );
+        const resetCode = codeResult.rows[0];
+        if (!resetCode) {
+            await client.query('ROLLBACK');
+            return undefined; // invalid, used, revoked, or expired
+        }
+
+        const userResult = await client.query(
+            `UPDATE users SET user_password_hash = $1
+             WHERE user_id = $2
+             RETURNING user_id, user_username, user_display_name, user_role, user_status`,
+            [passwordHash, resetCode.invite_user_id]
+        );
+
+        await client.query(
+            `UPDATE invite_codes SET invite_used_at = NOW() WHERE invite_id = $1`, // single-use
+            [resetCode.invite_id]
+        );
+
+        await client.query('COMMIT');
+        return userResult.rows[0];
+    } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+    } finally {
+        client.release();
+    }
+}
+
 // PATCH
 export async function updateUserStatus(id, status) {
     const result = await pool.query(
@@ -129,4 +209,17 @@ export async function updateUserRole(id, role) {
         [role, id]
     );
     return result.rows[0]; // undefined if user not found
+}
+
+// Admin revoke (FR-05.18): cancel every unused, unrevoked code this user holds (invite or reset)
+export async function revokeUnusedCodes(userId) {
+    const result = await pool.query(
+        `UPDATE invite_codes SET invite_revoked_at = NOW()
+         WHERE invite_user_id = $1
+           AND invite_used_at IS NULL
+           AND invite_revoked_at IS NULL
+         RETURNING invite_id, invite_type`,
+        [userId]
+    );
+    return result.rows; // empty array = nothing to revoke
 }

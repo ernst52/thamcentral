@@ -1,6 +1,6 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
-import { getUserByUsername, activateUserWithInvite } from '../models/userModel.js';
+import { getUserByUsername, activateUserWithInvite, resetPasswordWithCode } from '../models/userModel.js';
 
 // LOGIN
 export async function login(username, password) {
@@ -44,6 +44,26 @@ export async function activate(username, code, password) {
 
     if (!user) {
         const err = new Error('Invalid or expired invite code');
+        err.status = 400;
+        throw err;
+    }
+
+    return user;
+}
+
+// RESET PASSWORD WITH CODE
+export async function resetPassword(username, code, password) {
+    if (password.length < 8) { // same rule as activation
+        const err = new Error('Password must be at least 8 characters');
+        err.status = 400;
+        throw err;
+    }
+
+    const hash = await bcrypt.hash(password, 10);
+    const user = await resetPasswordWithCode(username, code, hash);
+
+    if (!user) {
+        const err = new Error('Invalid or expired reset code'); // one message for every bad case, like invites
         err.status = 400;
         throw err;
     }
