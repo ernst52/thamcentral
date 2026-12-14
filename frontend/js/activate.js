@@ -1,9 +1,11 @@
 const form = document.getElementById('activate-form');
 const codeInput = document.getElementById('code');
+const usernameInput = document.getElementById('username');
 const message = document.getElementById('activate-message');
 
 // Prefill code from link: activate.html?code=abc123
 const params = new URLSearchParams(window.location.search);
+if (params.get('username')) usernameInput.value = params.get('username');
 if (params.get('code')) codeInput.value = params.get('code');
 
 form.addEventListener('submit', async (e) => {
@@ -22,7 +24,7 @@ form.addEventListener('submit', async (e) => {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'include',
-            body: JSON.stringify({ code: codeInput.value.trim(), password })
+            body: JSON.stringify({ username: usernameInput.value.trim(), code: codeInput.value.trim(), password })
         });
 
         const data = await res.json();
