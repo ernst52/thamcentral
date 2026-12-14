@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reset Password - ThamCentral</title>
+</head>
+<body>
+    <h1>Reset your password</h1>
+    <p>Ask an admin for a reset code, then set a new password here.</p>
+
+    <form id="reset-form">
+        <input type="text" id="username" placeholder="Username" required>
+        <input type="text" id="code" placeholder="Reset code" required>
+        <input type="password" id="password" placeholder="New password (min 8)" minlength="8" required>
+        <input type="password" id="confirm" placeholder="Confirm password" required>
+        <button type="submit">Reset password</button>
+    </form>
+
+    <p id="reset-message"></p>
+    <p><a href="login.html">Back to login</a></p>
+
+<script src="../js/reset.js"></script>
+<script src="../js/footer.js"></script>
+</body>
+</html>
