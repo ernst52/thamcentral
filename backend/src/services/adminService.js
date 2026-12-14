@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { createUserWithInvite, getAllUsers, getUserById, updateUserStatus, updateUserRole } from '../models/userModel.js';
 
 const ROLES = ['MEMBER', 'CONTRIBUTOR', 'ADMIN'];
-const INVITE_DAYS = 7;
+const CODE_HOURS = 72; // BRL-02: invite and reset codes expire after 72 hours
 const STATUSES = ['ACTIVE', 'SUSPENDED', 'REVOKED']; // PENDING only comes from createInvite
 
 export async function createInvite(username, displayName, role = 'MEMBER', adminId) {
@@ -13,7 +13,7 @@ export async function createInvite(username, displayName, role = 'MEMBER', admin
     }
 
     const code = crypto.randomBytes(8).toString('hex'); // 16 random chars, impossible to guess
-    const expiresAt = new Date(Date.now() + INVITE_DAYS * 24 * 60 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + CODE_HOURS * 60 * 60 * 1000);
 
     try {
         const user = await createUserWithInvite(username, displayName, role, code, expiresAt, adminId);

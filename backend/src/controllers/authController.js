@@ -49,14 +49,14 @@ export async function conLogout(req, res, next) {
 
 export async function conActivate(req, res, next) {
     try {
-        const { code, password } = req.body;
-        if (!code || !password) {
-            const err = new Error('Invite code and password are required');
+        const { username, code, password } = req.body;
+        if (!username || !code || !password) {
+            const err = new Error('Username, invite code and password are required');
             err.status = 400;
             return next(err);
         }
 
-        const user = await activate(code, password);
+        const user = await activate(username, code, password);
 
         console.log(`User ${user.user_username} activated`);
         res.status(200).json({

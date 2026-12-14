@@ -62,7 +62,7 @@ export async function createUserWithInvite(username, displayName, role, code, ex
 
 // PATCH
 // Check code + set password + mark code used, all in ONE transaction (FR-05.05–07)
-export async function activateUserWithInvite(code, passwordHash) {
+export async function activateUserWithInvite(username, code, passwordHash) {
     const client = await pool.connect();
     try {
         await client.query('BEGIN');
@@ -73,11 +73,14 @@ export async function activateUserWithInvite(code, passwordHash) {
              FROM invite_codes i
              JOIN users u ON u.user_id = i.invite_user_id
              WHERE i.invite_code = $1
+               AND u.user_username = $2              -- code must belong to THIS username (UC-09)
+               AND i.invite_type = 'INVITE'          -- reset codes can't activate new accounts
                AND i.invite_used_at IS NULL
+               AND i.invite_revoked_at IS NULL       -- admin revoked it (BRL-02)
                AND i.invite_expires_at > NOW()
                AND u.user_status = 'PENDING'
              FOR UPDATE OF i`,
-            [code]
+            [code, username]
         );
         const invite = inviteResult.rows[0];
         if (!invite) {

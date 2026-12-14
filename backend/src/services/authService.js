@@ -32,7 +32,7 @@ export async function login(username, password) {
 }
 
 // ACTIVATE CODE
-export async function activate(code, password) {
+export async function activate(username, code, password) {
     if (password.length < 8) {
         const err = new Error('Password must be at least 8 characters');
         err.status = 400;
@@ -40,7 +40,7 @@ export async function activate(code, password) {
     }
 
     const hash = await bcrypt.hash(password, 10); // member sets their OWN password (FR-05.06)
-    const user = await activateUserWithInvite(code, hash);
+    const user = await activateUserWithInvite(username, code, hash);
 
     if (!user) {
         const err = new Error('Invalid or expired invite code');

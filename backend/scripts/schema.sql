@@ -54,6 +54,8 @@ CREATE TABLE invite_codes(
     invite_created_by INT REFERENCES users(user_id), -- admin who made it
     invite_expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
     invite_used_at TIMESTAMP WITH TIME ZONE, -- NULL = not used yet
+    invite_type VARCHAR(10) NOT NULL DEFAULT 'INVITE' CHECK (invite_type IN ('INVITE','RESET')), -- INVITE = first activation, RESET = password reset (FR-05.17)
+    invite_revoked_at TIMESTAMP WITH TIME ZONE, -- NULL = not revoked, admin can revoke before use (BRL-02)
     invite_created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -72,6 +74,7 @@ CREATE TABLE terms_acceptances(
     acceptance_accepted_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     UNIQUE (acceptance_user_id, acceptance_terms_id) -- can't accept same version twice
 );
+
 
 --Haversine for later
 
