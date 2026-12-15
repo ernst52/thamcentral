@@ -1,4 +1,4 @@
-import { fetchCaveByParam, fetchCaveByCode, fetchMapCave, fetchCaveImage } from "../services/caveService.js";
+import { fetchCaveByParam, fetchCaveDetail, fetchMapCave, fetchCaveImage } from "../services/caveService.js";
 
 // GET
 // For testing
@@ -41,7 +41,7 @@ export async function conGetCaveByParam(req, res, next) {
 export async function conGetCaveByCode(req, res, next) {
     try {
         const { code } = req.params;
-        const cave = await fetchCaveByCode(code);
+        const cave = await fetchCaveDetail(code); // cave + images + nearby (FR-03.05-06)
 
         console.log(`Cave ${code} loaded`)
         res.status(200).json({

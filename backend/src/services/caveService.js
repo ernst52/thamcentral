@@ -1,8 +1,9 @@
 import fs from 'fs/promises';
 import path from 'path';
-import { getCaveByParam, getCaveByCode, getMapCave } from "../models/caveModel.js";
-import { createCaveImage, getCaveImageById, deleteCaveImage } from '../models/caveImageModel.js';
+import { getCaveByParam, getCaveByCode, getMapCave, getNearbyCaves } from "../models/caveModel.js";
+import { createCaveImage, getCaveImageById, deleteCaveImage, getCaveImagesByCaveId } from '../models/caveImageModel.js';
 import { CAVE_IMAGE_DIR } from '../middleware/upload.js';
+
 
 // GET 
 /* For testing
@@ -23,6 +24,27 @@ export async function fetchCaveByCode(code) {
         throw err;
     }
     return cave;
+}
+
+// FR-03.06: nearby caves within 10 km, at most 10, nearest first
+const NEARBY_RADIUS_KM = 10;
+const NEARBY_LIMIT = 10;
+
+// Cave detail page: the cave + its image ids + nearby caves (FR-03.05-06)
+export async function fetchCaveDetail(code) {
+    const cave = await fetchCaveByCode(code); // 404 if wrong code or soft deleted
+
+    // A cave with no coordinates can't have "nearby", so skip the query instead of failing
+    const hasCoords = cave.cave_latitude !== null && cave.cave_longitude !== null;
+
+    const [images, nearby] = await Promise.all([
+        getCaveImagesByCaveId(cave.cave_id),
+        hasCoords
+            ? getNearbyCaves(cave.cave_id, cave.cave_latitude, cave.cave_longitude, NEARBY_RADIUS_KM, NEARBY_LIMIT)
+            : []
+    ]);
+
+    return { ...cave, images, nearby };
 }
 
 export async function fetchMapCave(code, name, province, length_min, length_max, depth_min, depth_max, sort, order) {

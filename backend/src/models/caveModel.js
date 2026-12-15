@@ -86,6 +86,34 @@ export async function getCaveByCode(code) {
     return result.rows[0];
 }
 
+// Nearby caves for the cave detail page (FR-03.06)
+// Haversine: straight-line distance in km on a sphere (Earth radius 6371 km)
+// Inner query works out the distance, outer query filters on it (you can't use a column alias in WHERE of the same SELECT)
+export async function getNearbyCaves(caveId, lat, lng, radiusKm, limit) {
+    const result = await pool.query(
+        `SELECT * FROM (
+            SELECT cave_code, cave_name, cave_province, cave_latitude, cave_longitude, cave_land_status,
+                ROUND((
+                    2 * 6371 * ASIN(LEAST(1, SQRT(
+                        POWER(SIN(RADIANS(cave_latitude - $2::float8) / 2), 2) +
+                        COS(RADIANS($2::float8)) * COS(RADIANS(cave_latitude)) *
+                        POWER(SIN(RADIANS(cave_longitude - $3::float8) / 2), 2)
+                    )))
+                )::numeric, 2) AS distance_km
+            FROM caves
+            WHERE cave_id <> $1
+              AND cave_deleted_at IS NULL
+              AND cave_latitude IS NOT NULL
+              AND cave_longitude IS NOT NULL
+        ) nearby
+        WHERE distance_km <= $4
+        ORDER BY distance_km ASC
+        LIMIT $5`,
+        [caveId, lat, lng, radiusKm, limit]
+    );
+    return result.rows; // [] if nothing within range
+}
+
 export async function getMapCave(code, name, province, length_min, length_max, depth_min, depth_max, sort, order) {
     // We do this since if user only filters by name and not province query will breaks because province is undefined
     const conditions = ['cave_deleted_at IS NULL']; // soft-deleted caves never show up (FR-06.03)

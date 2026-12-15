@@ -15,6 +15,19 @@ export async function getCaveImageById(id) {
     return result.rows[0]; // undefined if not found
 }
 
+// All images of one cave, for the cave detail page (FR-03.05)
+// No filename here: clients only get image_id and load it through /api/cave/images/:id
+export async function getCaveImagesByCaveId(caveId) {
+    const result = await pool.query(
+        `SELECT image_id, image_mime, image_created_at
+         FROM cave_images
+         WHERE image_cave_id = $1
+         ORDER BY image_id ASC`,
+        [caveId]
+    );
+    return result.rows; // [] if the cave has no images
+}
+
 // POST
 export async function createCaveImage(caveId, filename, mime, size, uploadedBy) {
     const result = await pool.query(

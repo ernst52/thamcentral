@@ -92,7 +92,7 @@ async function seeds() {
     await pool.end(); // close DB connections so the script exits by itself
 };
 
-// For cleaning DB btw: TRUNCATE TABLE caves RESTART IDENTITY;
+// For cleaning DB btw: TRUNCATE caves, cave_images RESTART IDENTITY;
 /*
       cave_code: cavecode,
       cave_name: cavename,

@@ -10,7 +10,7 @@ parseXML();
 export async function parseXML() {
   try {
     const xmlPath = path.join(__dirname, "../../docs/raw_data/rawLite.xml");
-    //const xmlPath = path.join(__dirname, "../../docs/raw_data/rawdata_april2026.kml");
+    // const xmlPath = path.join(__dirname, "../../docs/raw_data/rawdata_april2026.kml");
     const xmlData = await fs.readFile(xmlPath);
     const parser = new XMLParser();
     let jObj = parser.parse(xmlData);
