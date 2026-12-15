@@ -9,8 +9,8 @@ parseXML();
 
 export async function parseXML() {
   try {
-    // const xmlPath = path.join(__dirname, "../../1docs/raw_data/rawLite.xml");
-    const xmlPath = path.join(__dirname, "../../1docs/raw_data/rawdata_april2026.kml");
+    const xmlPath = path.join(__dirname, "../../docs/raw_data/rawLite.xml");
+    //const xmlPath = path.join(__dirname, "../../docs/raw_data/rawdata_april2026.kml");
     const xmlData = await fs.readFile(xmlPath);
     const parser = new XMLParser();
     let jObj = parser.parse(xmlData);
@@ -19,13 +19,18 @@ export async function parseXML() {
     // ^ that's just for testing, it became string not array, so it won't work.
     const placemarks = jObj.kml.Document.Folder.Placemark;
 
-    const parsedPlacemarks = placemarks.map(pm => {
-        return parsePlacemark(pm); // DON'T FORGET RETURN!!! RAHHHH
-    })
+        // One bad placemark used to crash the whole import. Now it's skipped and counted (FR-01.03)
+    const caves = [];
+    const failed = [];
+    for (const pm of placemarks) {
+        try {
+            caves.push(parsePlacemark(pm));
+        } catch (err) {
+            failed.push({ name: pm?.name ?? '(no name)', reason: err.message }); // e.g. "Cannot read properties of null" when a regex didn't match
+        }
+    }
 
-    return parsedPlacemarks; // This for the export to seeds
-
-    console.log(parsedPlacemarks);
+    return { caves, failed }; // seedCaves.js reads both
   } catch (err) {
     console.error(err);
   }

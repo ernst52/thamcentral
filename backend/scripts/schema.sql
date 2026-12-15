@@ -19,8 +19,16 @@ CREATE TABLE caves(
     cave_map VARCHAR(255), -- Image url or null
     cave_accessibility VARCHAR(255), -- 64 emeralds or null
     cave_geo_hydro TEXT, -- permian limestone or null
+    cave_land_status VARCHAR(20) NOT NULL DEFAULT 'UNKNOWN'
+        CHECK (cave_land_status IN ('OPEN','RESTRICTED','PERMIT_REQUIRED','CLOSED','UNKNOWN')), -- anything but OPEN = warning (BRL-04)
+    cave_land_status_note TEXT, -- why it's restricted, shown in the banner (FR-03.08)
+    cave_difficulty VARCHAR(15) CHECK (cave_difficulty IN ('BEGINNER','INTERMEDIATE','HARD')), -- NULL = not set yet, admin sets it (BRL-09)
+    cave_risk TEXT, -- e.g. flooding in rainy season
+    cave_condition TEXT, -- current state of the cave (FR-03.07)
+    cave_required_skills TEXT[], -- {SRT,Swimming}, same style as cave_tags
+    cave_deleted_at TIMESTAMP WITH TIME ZONE, -- NULL = live, set = soft deleted (FR-06.03)
     cave_updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() -- Add DEFAULT NOW() so it auto-populates.
-)
+);
 -- Postgres doesn’t auto-update DEFAULT NOW() by default. You need a trigger. Yeah idk how it work just copied template from somewhere lol
 CREATE OR REPLACE FUNCTION update_updated_at()
 RETURNS TRIGGER AS $$

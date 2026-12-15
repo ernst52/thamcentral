@@ -11,7 +11,7 @@ export async function getAllCaves() {
 
 export async function getCaveByParam(code, name, province, length_min, length_max, depth_min, depth_max, sort, order, pageSize, currentPage){
     // We do this since if user only filters by name and not province query will breaks because province is undefined
-    const conditions = [];
+    const conditions = ['cave_deleted_at IS NULL']; // soft-deleted caves never show up (FR-06.03)
     const values = [];
 
     // NAME N CODE (FRONTEND NOTE: User can select search by code or name later)
@@ -82,13 +82,13 @@ export async function getCaveByParam(code, name, province, length_min, length_ma
 }
 
 export async function getCaveByCode(code) {
-    const result = await pool.query('SELECT * FROM caves WHERE cave_code = $1', [code]) 
+    const result = await pool.query('SELECT * FROM caves WHERE cave_code = $1 AND cave_deleted_at IS NULL', [code]) 
     return result.rows[0];
 }
 
 export async function getMapCave(code, name, province, length_min, length_max, depth_min, depth_max, sort, order) {
     // We do this since if user only filters by name and not province query will breaks because province is undefined
-    const conditions = [];
+    const conditions = ['cave_deleted_at IS NULL']; // soft-deleted caves never show up (FR-06.03)
     const values = [];
 
     // NAME N CODE (FRONTEND NOTE: User can select search by code or name later)
