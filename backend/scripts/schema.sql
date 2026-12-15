@@ -83,6 +83,18 @@ CREATE TABLE terms_acceptances(
     UNIQUE (acceptance_user_id, acceptance_terms_id) -- can't accept same version twice
 );
 
+-- CAVE IMAGES (files live in backend/uploads/caves, never in the public frontend folder: NFR-07, CON-06)
+CREATE TABLE cave_images(
+    image_id SERIAL PRIMARY KEY,
+    image_cave_id INT NOT NULL REFERENCES caves(cave_id) ON DELETE CASCADE, -- caves are soft deleted, so this only fires on a real wipe
+    image_filename VARCHAR(100) UNIQUE NOT NULL, -- random name on disk, never the user's original name
+    image_mime VARCHAR(30) NOT NULL CHECK (image_mime IN ('image/jpeg','image/png','image/webp')),
+    image_size INT NOT NULL, -- bytes
+    image_uploaded_by INT REFERENCES users(user_id), -- admin now, contributor via change request later (Day 18)
+    image_created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE INDEX idx_cave_images_cave_id ON cave_images(image_cave_id); -- cave page loads all images of one cave (Day 12)
 
 --Haversine for later
 

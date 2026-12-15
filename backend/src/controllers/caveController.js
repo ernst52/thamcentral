@@ -1,4 +1,4 @@
-import { fetchCaveByParam, fetchCaveByCode, fetchMapCave } from "../services/caveService.js";
+import { fetchCaveByParam, fetchCaveByCode, fetchMapCave, fetchCaveImage } from "../services/caveService.js";
 
 // GET
 // For testing
@@ -62,6 +62,36 @@ export async function conGetMapCave (req, res, next) {
         res.status(200).json({
             success: true,
             data: cave
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+export async function conGetCaveImage(req, res, next) {
+    try {
+        const id = parseInt(req.params.id);
+        if (!id) {
+            const err = new Error('Invalid image id');
+            err.status = 400;
+            return next(err);
+        }
+
+        const { filePath, mime } = await fetchCaveImage(id);
+
+        res.sendFile(filePath, {
+            headers: {
+                'Content-Type': mime, // the type WE stored, not guessed from the file
+                'Cache-Control': 'private, no-store' // no shared or browser cache: logged-out / revoked users can't pull it back (BRL-01)
+            }
+        }, (err) => {
+            if (err) { // row exists but file is gone from disk
+                if (!res.headersSent) {
+                    const notFound = new Error('Image not found');
+                    notFound.status = 404;
+                    return next(notFound);
+                }
+            }
         });
     } catch(err) {
         next(err)

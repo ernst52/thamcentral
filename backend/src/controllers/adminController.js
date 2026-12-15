@@ -1,4 +1,5 @@
 import { createInvite, listUsers, changeUserStatus, changeUserRole, issueResetCode, revokeUserCodes } from '../services/adminService.js';
+import { addCaveImage, removeCaveImage } from '../services/caveService.js';
 
 // POST
 export async function conCreateInvite(req, res, next) {
@@ -125,6 +126,43 @@ export async function conRevokeCodes(req, res, next) {
                 username: user.user_username,
                 revoked // [{ invite_id, invite_type }], never the code itself
             }
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// POST UPLOAD CAVE IMAGE
+export async function conUploadCaveImage(req, res, next) {
+    try {
+        const image = await addCaveImage(req.params.code, req.file, req.user.user_id); // req.file comes from multer
+
+        console.log(`Admin ${req.user.user_username} uploaded image ${image.image_id} for cave ${req.params.code}`);
+        res.status(201).json({
+            success: true,
+            data: image // image_id, cave id, mime, size, created_at, no filename
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// DELETE
+export async function conDeleteCaveImage(req, res, next) {
+    try {
+        const id = parseInt(req.params.id);
+        if (!id) {
+            const err = new Error('Invalid image id');
+            err.status = 400;
+            return next(err);
+        }
+
+        const image = await removeCaveImage(id);
+
+        console.log(`Admin ${req.user.user_username} deleted image ${image.image_id}`);
+        res.status(200).json({
+            success: true,
+            data: image
         });
     } catch(err) {
         next(err)

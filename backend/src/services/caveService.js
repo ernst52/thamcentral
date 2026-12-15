@@ -1,4 +1,8 @@
+import fs from 'fs/promises';
+import path from 'path';
 import { getCaveByParam, getCaveByCode, getMapCave } from "../models/caveModel.js";
+import { createCaveImage, getCaveImageById, deleteCaveImage } from '../models/caveImageModel.js';
+import { CAVE_IMAGE_DIR } from '../middleware/upload.js';
 
 // GET 
 /* For testing
@@ -12,9 +16,66 @@ export async function fetchCaveByParam(code, name, province, length_min, length_
 }
 
 export async function fetchCaveByCode(code) {
-    return await getCaveByCode(code);
+    const cave = await getCaveByCode(code);
+    if (!cave) { // wrong code OR soft deleted, same answer either way
+        const err = new Error('Cave not found');
+        err.status = 404;
+        throw err;
+    }
+    return cave;
 }
 
 export async function fetchMapCave(code, name, province, length_min, length_max, depth_min, depth_max, sort, order) {
     return await getMapCave(code, name, province, length_min, length_max, depth_min, depth_max, sort, order);
+}
+
+// UPLOAD IMAGES
+// POST
+// multer has ALREADY saved the file by the time we get here, so any failure must delete it again
+export async function addCaveImage(code, file, uploadedBy) {
+    if (!file) {
+        const err = new Error('Image file is required (form-data field "image")');
+        err.status = 400;
+        throw err;
+    }
+    try {
+        const cave = await fetchCaveByCode(code); // 404 if wrong code or soft deleted
+        return await createCaveImage(cave.cave_id, file.filename, file.mimetype, file.size, uploadedBy);
+    } catch (err) {
+        await fs.unlink(file.path).catch(() => {}); // no orphan files on disk
+        throw err;
+    }
+}
+
+// GET
+export async function fetchCaveImage(id) {
+    const image = await getCaveImageById(id);
+    if (!image) {
+        const err = new Error('Image not found');
+        err.status = 404;
+        throw err;
+    }
+    return {
+        filePath: path.join(CAVE_IMAGE_DIR, image.image_filename),
+        mime: image.image_mime
+    };
+}
+
+// DELETE
+export async function removeCaveImage(id) {
+    const image = await deleteCaveImage(id); // row first: once it's gone, nobody can request the image anymore
+    if (!image) {
+        const err = new Error('Image not found');
+        err.status = 404;
+        throw err;
+    }
+
+    try {
+        await fs.unlink(path.join(CAVE_IMAGE_DIR, image.image_filename));
+    } catch (err) {
+        // file already missing, or locked: row is gone so it's unreachable anyway, just log it
+        console.error(`Could not delete file ${image.image_filename}: ${err.message}`);
+    }
+
+    return { image_id: image.image_id, image_cave_id: image.image_cave_id };
 }
