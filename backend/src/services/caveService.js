@@ -1,6 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
-import { getCaveByParam, getCaveByCode, getMapCave, getNearbyCaves, getProvinces } from "../models/caveModel.js";
+import { getCaveByParam, getCaveByCode, getMapCave, getNearbyCaves, getProvinces, createCave, updateCave, softDeleteCave } from "../models/caveModel.js";
 import { createCaveImage, getCaveImageById, deleteCaveImage, getCaveImagesByCaveId } from '../models/caveImageModel.js';
 import { CAVE_IMAGE_DIR } from '../middleware/upload.js';
 
@@ -53,6 +53,43 @@ export async function fetchMapCave(code, name, province, length_min, length_max,
 
 export async function fetchProvinces() {
     return await getProvinces();
+}
+
+// ADMIN CAVE CRUD (FR-06.01-03)
+// POST
+export async function addCave(caveData) {
+    try {
+        return await createCave(caveData);
+    } catch (err) {
+        if (err.code === '23505') { // Postgres unique_violation on cave_code
+            const conflict = new Error(`Cave code ${caveData.cave_code} already exists`);
+            conflict.status = 409;
+            throw conflict;
+        }
+        throw err; // anything else stays a 500
+    }
+}
+
+// PATCH
+export async function editCave(code, fields) {
+    const cave = await updateCave(code, fields);
+    if (!cave) { // wrong code OR soft deleted, same answer either way
+        const err = new Error('Cave not found');
+        err.status = 404;
+        throw err;
+    }
+    return cave;
+}
+
+// DELETE (soft)
+export async function removeCave(code) {
+    const cave = await softDeleteCave(code);
+    if (!cave) { // wrong code OR already deleted
+        const err = new Error('Cave not found');
+        err.status = 404;
+        throw err;
+    }
+    return cave;
 }
 
 // UPLOAD IMAGES

@@ -1,5 +1,5 @@
 import { createInvite, listUsers, changeUserStatus, changeUserRole, issueResetCode, revokeUserCodes } from '../services/adminService.js';
-import { addCaveImage, removeCaveImage } from '../services/caveService.js';
+import { addCaveImage, removeCaveImage, addCave, editCave, removeCave } from '../services/caveService.js';
 
 // POST
 export async function conCreateInvite(req, res, next) {
@@ -126,6 +126,51 @@ export async function conRevokeCodes(req, res, next) {
                 username: user.user_username,
                 revoked // [{ invite_id, invite_type }], never the code itself
             }
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// POST CAVE (FR-06.01). req.body is already cleaned by validate(createCaveSchema)
+export async function conCreateCave(req, res, next) {
+    try {
+        const cave = await addCave(req.body);
+
+        console.log(`Admin ${req.user.user_username} added cave ${cave.cave_code}`);
+        res.status(201).json({
+            success: true,
+            data: cave
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// PATCH CAVE (FR-06.02). req.body is already cleaned by validate(updateCaveSchema)
+export async function conUpdateCave(req, res, next) {
+    try {
+        const cave = await editCave(req.params.code, req.body);
+
+        console.log(`Admin ${req.user.user_username} edited cave ${cave.cave_code}: ${Object.keys(req.body).join(', ')}`);
+        res.status(200).json({
+            success: true,
+            data: cave
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// DELETE CAVE (FR-06.03). Soft delete: row stays, cave_deleted_at is set
+export async function conDeleteCave(req, res, next) {
+    try {
+        const cave = await removeCave(req.params.code);
+
+        console.log(`Admin ${req.user.user_username} soft-deleted cave ${cave.cave_code}`);
+        res.status(200).json({
+            success: true,
+            data: cave // cave_id, cave_code, cave_name, cave_deleted_at
         });
     } catch(err) {
         next(err)

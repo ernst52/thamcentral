@@ -192,10 +192,67 @@ export async function getMapCave(code, name, province, length_min, length_max, d
     const result = await pool.query(
         `SELECT cave_code, cave_name, cave_exploration_status, cave_tags, 
             cave_locality, cave_province, cave_latitude, cave_longitude, 
-            cave_depth, cave_length, cave_perspect, cave_land_status
+            cave_depth, cave_length, cave_perspect, cave_land_status, cave_difficulty
          FROM caves ${where} ORDER BY ${sortColumn} ${sortDirection}`,
       values
     );
     return result.rows;
 }
 
+// POST
+// Columns an admin may write. Joi already blocks other keys; this list is a second guard,
+// because column names go into the SQL text ($1 placeholders only work for values, not names)
+const CAVE_WRITABLE_COLUMNS = [
+    'cave_code', 'cave_name', 'cave_tags', 'cave_exploration_status', 'cave_locality', 'cave_province',
+    'cave_synonym', 'cave_latitude', 'cave_longitude', 'cave_depth', 'cave_length', 'cave_perspect',
+    'cave_airflow', 'cave_history', 'cave_position', 'cave_description', 'cave_accessibility',
+    'cave_geo_hydro', 'cave_land_status', 'cave_land_status_note', 'cave_difficulty', 'cave_risk',
+    'cave_condition', 'cave_required_skills'
+];
+
+// Admin adds a cave (FR-06.01). cave = validated req.body, only the fields the admin sent
+export async function createCave(cave) {
+    const columns = Object.keys(cave).filter(col => CAVE_WRITABLE_COLUMNS.includes(col));
+    const values = columns.map(col => cave[col]);
+    const placeholders = columns.map((col, i) => `$${i + 1}`); // ['$1', '$2', ...]
+
+    const result = await pool.query(
+        `INSERT INTO caves (${columns.join(', ')})
+         VALUES (${placeholders.join(', ')})
+         RETURNING *`,
+        values
+    );
+    return result.rows[0];
+}
+
+// PATCH
+// Admin edits a cave (FR-06.02). fields = validated req.body, only the fields the admin is changing
+export async function updateCave(code, fields) {
+    const columns = Object.keys(fields).filter(col => CAVE_WRITABLE_COLUMNS.includes(col) && col !== 'cave_code'); // code never changes
+    const values = columns.map(col => fields[col]);
+    const setClause = columns.map((col, i) => `${col} = $${i + 1}`); // ['cave_name = $1', 'cave_risk = $2', ...]
+
+    values.push(code); // code is the last value, so its number is values.length
+
+    const result = await pool.query(
+        `UPDATE caves
+         SET ${setClause.join(', ')}
+         WHERE cave_code = $${values.length} AND cave_deleted_at IS NULL
+         RETURNING *`,
+        values
+    );
+    return result.rows[0]; // undefined = no such cave, or soft deleted
+}
+
+// DELETE (soft)
+// Admin removes a cave (FR-06.03). Row stays in the DB, just hidden everywhere
+export async function softDeleteCave(code) {
+    const result = await pool.query(
+        `UPDATE caves
+         SET cave_deleted_at = NOW()
+         WHERE cave_code = $1 AND cave_deleted_at IS NULL
+         RETURNING cave_id, cave_code, cave_name, cave_deleted_at`,
+        [code]
+    );
+    return result.rows[0]; // undefined = no such cave, or already deleted
+}
