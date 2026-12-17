@@ -27,6 +27,14 @@ const baseLayers = {
 L.control.layers(baseLayers).addTo(map);
 osm.addTo(map); // default layer
 
+const LAND_STATUS_TEXT = {
+  OPEN: 'Open',
+  RESTRICTED: 'Restricted access',
+  PERMIT_REQUIRED: 'Permit required',
+  CLOSED: 'Closed',
+  UNKNOWN: 'Unknown',
+};
+
 // FILTER BUTTONS
 // Menus
 const lengthMenu = document.getElementById('length-menu');
@@ -35,6 +43,7 @@ const provinceMenu = document.getElementById('province-menu');
 // Btns
 const lengthBtn = document.getElementById('length-btn');
 const depthBtn = document.getElementById('depth-btn');
+const provinceBtn = document.getElementById('province-btn');
 
 //Length button
 lengthBtn.addEventListener('click', () => {
@@ -47,6 +56,13 @@ depthBtn.addEventListener('click', () => {
     const isOpen = !depthMenu.classList.contains('hidden');
     closeAllMenus();
     if (!isOpen) depthMenu.classList.remove('hidden');
+});
+
+//Province button
+provinceBtn.addEventListener('click', () => {
+    const isOpen = !provinceMenu.classList.contains('hidden');
+    closeAllMenus();
+    if (!isOpen) provinceMenu.classList.remove('hidden');
 });
 
 document.addEventListener('click', (e) => {
@@ -73,6 +89,8 @@ let activeLMin = '';
 let activeLMax = '';
 let activeDMin = '';
 let activeDMax = '';
+let activeProvince = '';
+let activeSearch = '';
 
 Lmin.addEventListener('input', () => {
     activeLMin = Lmin.value;
@@ -94,6 +112,47 @@ Dmax.addEventListener('input', () => {
     loadCaves();
 });
 
+
+// Province
+const provinceSelect = document.getElementById('province-select');
+
+provinceSelect.addEventListener('change', () => {
+    activeProvince = provinceSelect.value; // '' = "All provinces"
+    loadCaves();
+});
+
+// Fill the dropdown from GET /api/cave/provinces (FR-02)
+async function loadProvinces() {
+    try {
+        const res = await fetch('/api/cave/provinces', { credentials: "include" });
+        if (!res.ok) return; // loadCaves already handles 401/403 redirects
+        const data = await res.json();
+
+        for (const province of data.data) {
+            const option = document.createElement('option');
+            option.value = province;
+            option.textContent = province; // textContent, not innerHTML
+            provinceSelect.appendChild(option);
+        }
+    } catch (err) {
+        console.log(err);
+    }
+}
+loadProvinces();
+
+
+// Search box: name OR code (FR-02)
+const searchInput = document.getElementById('search-input');
+let searchTimer;
+
+searchInput.addEventListener('input', () => {
+    clearTimeout(searchTimer); // debounce: wait until typing stops, or every key reloads thousands of pins
+    searchTimer = setTimeout(() => {
+        activeSearch = searchInput.value.trim();
+        loadCaves();
+    }, 300);
+});
+
 // Load caves 
 loadCaves();
 async function loadCaves() {
@@ -106,6 +165,8 @@ async function loadCaves() {
     if (activeLMax !== '') url.searchParams.append('length_max', activeLMax); // so add !== '' make JS thinks it might also be '' so it runs
     if (activeDMin !== '') url.searchParams.append('depth_min', activeDMin); // the !== '' thing when the input is empty, .value returns an empty string '', not null or 0
     if (activeDMax !== '') url.searchParams.append('depth_max', activeDMax);
+    if (activeProvince !== '') url.searchParams.append('province', activeProvince);
+    if (activeSearch !== '') url.searchParams.append('search', activeSearch);
 
     const res = await fetch(`${url}`, {
       credentials: "include",
@@ -136,6 +197,7 @@ function loadMarkers(caves) {
   // Load markers
   for (const cave of caves) {
     // Marker
+    const isWarning = cave.cave_land_status !== 'OPEN';
     const marker = L.marker([cave.cave_latitude, cave.cave_longitude])
       .bindTooltip(
         `
@@ -149,6 +211,7 @@ function loadMarkers(caves) {
         `
         <a href="/pages_html/cavepage.html?code=${cave.cave_code}"> <b>${cave.cave_code} ${cave.cave_name} </b></a><br>
         ${cave.cave_locality}, ${cave.cave_province}<br>
+        ${isWarning ? '⚠️ ' : ''}Land status: ${LAND_STATUS_TEXT[cave.cave_land_status] || 'Unknown'}<br>
         Exploration status: ${cave.cave_exploration_status}<br>
         Perspect: ${cave.cave_perspect === null ? "Unknown" : cave.cave_perspect}<br>
         Length: ${parseFloat(cave.cave_length) === 0 || cave.cave_length === null ? "Unknown" : cave.cave_length + "m"}<br>
