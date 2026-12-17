@@ -1,6 +1,11 @@
 import express from 'express';
-import { conLogin, conLogout, conActivate, conResetPassword } from '../controllers/authController.js';
+import { conLogin, conLogout, conActivate, conResetPassword, conMe } from '../controllers/authController.js';
+import { authMiddleware } from '../middleware/auth.js';
+
 const router = express.Router();
+
+// GET
+router.get('/me', authMiddleware, conMe); // logged in only; no requireTerms: it's identity, not cave data
 
 // POST
 router.post('/login', conLogin);

@@ -47,6 +47,21 @@ export async function conLogout(req, res, next) {
     }
 }
 
+// GET /api/auth/me: who is logged in, so pages can show role-based parts (FR-05.16)
+// authMiddleware already loaded the user from the DB (only safe columns, no password hash)
+export async function conMe(req, res, next) {
+    try {
+        const { user_id, user_username, user_display_name, user_role } = req.user;
+
+        res.status(200).json({
+            success: true,
+            data: { user_id, user_username, user_display_name, user_role }
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
 export async function conActivate(req, res, next) {
     try {
         const { username, code, password } = req.body;
@@ -88,3 +103,4 @@ export async function conResetPassword(req, res, next) {
         next(err)
     }
 }
+
