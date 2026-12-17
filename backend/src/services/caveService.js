@@ -1,6 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
-import { getCaveByParam, getCaveByCode, getMapCave, getNearbyCaves } from "../models/caveModel.js";
+import { getCaveByParam, getCaveByCode, getMapCave, getNearbyCaves, getProvinces } from "../models/caveModel.js";
 import { createCaveImage, getCaveImageById, deleteCaveImage, getCaveImagesByCaveId } from '../models/caveImageModel.js';
 import { CAVE_IMAGE_DIR } from '../middleware/upload.js';
 
@@ -47,8 +47,12 @@ export async function fetchCaveDetail(code) {
     return { ...cave, images, nearby };
 }
 
-export async function fetchMapCave(code, name, province, length_min, length_max, depth_min, depth_max, sort, order) {
-    return await getMapCave(code, name, province, length_min, length_max, depth_min, depth_max, sort, order);
+export async function fetchMapCave(code, name, province, length_min, length_max, depth_min, depth_max, sort, order, search) {
+    return await getMapCave(code, name, province, length_min, length_max, depth_min, depth_max, sort, order, search);
+}
+
+export async function fetchProvinces() {
+    return await getProvinces();
 }
 
 // UPLOAD IMAGES

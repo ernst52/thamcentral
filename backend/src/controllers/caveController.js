@@ -1,4 +1,4 @@
-import { fetchCaveByParam, fetchCaveDetail, fetchMapCave, fetchCaveImage } from "../services/caveService.js";
+import { fetchCaveByParam, fetchCaveDetail, fetchMapCave, fetchCaveImage, fetchProvinces } from "../services/caveService.js";
 
 // GET
 // For testing
@@ -55,13 +55,26 @@ export async function conGetCaveByCode(req, res, next) {
 
 export async function conGetMapCave (req, res, next) {
     try {
-        const { code, name, province, length_min, length_max, depth_min, depth_max, sort, order } = req.query; // differ from req.params req.params is for URL segments like /api/caves/:i req.query is for ?name=nigga&province=agartha
-        const cave = await fetchMapCave(code, name, province, length_min, length_max, depth_min, depth_max, sort, order);
+        const { code, name, province, length_min, length_max, depth_min, depth_max, sort, order, search } = req.query; // differ from req.params req.params is for URL segments like /api/caves/:i req.query is for ?name=...&province=...
+        const cave = await fetchMapCave(code, name, province, length_min, length_max, depth_min, depth_max, sort, order, search);
         
         console.log("Caves laoded");
         res.status(200).json({
             success: true,
             data: cave
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+export async function conGetProvinces(req, res, next) {
+    try {
+        const provinces = await fetchProvinces();
+
+        res.status(200).json({
+            success: true,
+            data: provinces
         });
     } catch(err) {
         next(err)

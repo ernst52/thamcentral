@@ -1,5 +1,5 @@
 import express from 'express';
-import { conGetCaveByParam, conGetCaveByCode, conGetMapCave, conGetCaveImage } from '../controllers/caveController.js';
+import { conGetCaveByParam, conGetCaveByCode, conGetMapCave, conGetCaveImage, conGetProvinces } from '../controllers/caveController.js';
 
 const router = express.Router(); // Using router
 
@@ -8,6 +8,8 @@ const router = express.Router(); // Using router
 router.get('/', conGetCaveByParam);
 
 router.get('/map', conGetMapCave); // /:map will conflict with /:code route. make it /map before /:code. As /: is dynamic can be anything /nigger /chai
+
+router.get('/provinces', conGetProvinces); // must be above /:code, or "provinces" gets read as a cave code
 
 router.get('/images/:id', conGetCaveImage); // private image, only through here (NFR-07, CON-06)
 

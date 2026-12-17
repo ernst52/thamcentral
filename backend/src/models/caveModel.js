@@ -114,7 +114,20 @@ export async function getNearbyCaves(caveId, lat, lng, radiusKm, limit) {
     return result.rows; // [] if nothing within range
 }
 
-export async function getMapCave(code, name, province, length_min, length_max, depth_min, depth_max, sort, order) {
+// Province list for the map dropdown (FR-02). Only provinces that have at least one visible cave
+export async function getProvinces() {
+    const result = await pool.query(
+        `SELECT DISTINCT cave_province
+         FROM caves
+         WHERE cave_deleted_at IS NULL
+           AND cave_province IS NOT NULL
+           AND cave_province <> ''
+         ORDER BY cave_province ASC`
+    );
+    return result.rows.map(row => row.cave_province); // ["Chiang Mai", "Mae Hong Son", ...]
+}
+
+export async function getMapCave(code, name, province, length_min, length_max, depth_min, depth_max, sort, order, search) {
     // We do this since if user only filters by name and not province query will breaks because province is undefined
     const conditions = ['cave_deleted_at IS NULL']; // soft-deleted caves never show up (FR-06.03)
     const values = [];
@@ -129,6 +142,12 @@ export async function getMapCave(code, name, province, length_min, length_max, d
     if (code) {
         conditions.push(`cave_code ILIKE $${values.length + 1}`)
         values.push(`%${code}%`)
+    }
+    
+    // SEARCH BOX: one text, matches name OR code (FR-02). Same $ number used twice, only one value pushed
+    if (search) {
+        conditions.push(`(cave_name ILIKE $${values.length + 1} OR cave_code ILIKE $${values.length + 1})`)
+        values.push(`%${search}%`)
     }
 
     // PROVINCE
@@ -173,7 +192,7 @@ export async function getMapCave(code, name, province, length_min, length_max, d
     const result = await pool.query(
         `SELECT cave_code, cave_name, cave_exploration_status, cave_tags, 
             cave_locality, cave_province, cave_latitude, cave_longitude, 
-            cave_depth, cave_length, cave_perspect
+            cave_depth, cave_length, cave_perspect, cave_land_status
          FROM caves ${where} ORDER BY ${sortColumn} ${sortDirection}`,
       values
     );
