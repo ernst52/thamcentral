@@ -49,6 +49,56 @@ function showImages(images) {
     }
 }
 
+// Survey map (FR-06.04). Image → shown inline, PDF → link (CSP blocks <object>/<embed>). Same protected-route rule as images
+function showMap(cave) {
+    const box = document.getElementById('cave-map');
+    if (!cave.has_map) {
+        box.textContent = 'No survey map yet.';
+        return;
+    }
+
+    const mapUrl = `/api/cave/${encodeURIComponent(cave.cave_code)}/map`;
+
+    if (cave.cave_map_mime === 'application/pdf') {
+        const link = document.createElement('a');
+        link.href = mapUrl;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = 'Open survey map (PDF)';
+        box.appendChild(link);
+    } else {
+        const link = document.createElement('a'); // click the picture to open it full size
+        link.href = mapUrl;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        const img = document.createElement('img');
+        img.src = mapUrl;
+        img.alt = `Survey map of ${cave.cave_name}`;
+        img.style.maxWidth = '100%';
+        link.appendChild(img);
+        box.appendChild(link);
+    }
+
+    showMapCredit(cave.cave_map_source_url);
+}
+
+// Credit for imported surveys. Only real http(s) links, so a bad value can't become a javascript: link
+function showMapCredit(sourceUrl) {
+    if (!sourceUrl) return; // admin upload, no credit line
+    let url;
+    try { url = new URL(sourceUrl); } catch { return; }
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return;
+
+    const credit = document.getElementById('cave-map-credit');
+    const link = document.createElement('a');
+    link.href = url.href;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = url.hostname.endsWith('shepton.org.uk') ? 'Shepton Mallet Caving Club' : url.hostname;
+    credit.append('Survey: ', link);
+    credit.hidden = false;
+}
+
 // Nearby list, nearest first from the API (FR-03.06). Warning mark if land isn't OPEN
 function showNearby(nearby) {
     const list = document.getElementById('cave-nearby');
@@ -98,6 +148,7 @@ function showCave(cave) {
 
     showLandBanner(cave);
     showImages(cave.images);
+    showMap(cave);
     showNearby(cave.nearby);
 }
 

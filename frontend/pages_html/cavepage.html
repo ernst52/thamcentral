@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Document</title>
 </head>
-<<body>
+<body>
     <!-- Land status warning, shown by JS when status is not OPEN (FR-03.08, BRL-04) -->
     <div id="land-banner" hidden>
         <strong id="land-banner-title"></strong>
@@ -46,6 +46,11 @@
     <p id="cave-directions"></p>
     <h3>History</h3>
     <p id="cave-history"></p>
+
+    <!-- Survey map (FR-06.04). Filled by showMap() in cavepage.js -->
+    <h3>Survey map</h3>
+    <div id="cave-map"></div>
+    <p id="cave-map-credit" hidden></p>
 
     <h3>Images</h3>
     <div id="cave-images"></div>
