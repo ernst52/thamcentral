@@ -1,32 +1,135 @@
 const params = new URLSearchParams(window.location.search);
 const code = params.get('code');
 
-// get elements
-const caveTitle = document.getElementById('cave-title');
-const local = document.getElementById('local');
-const caveDescription = document.getElementById('cave-description');
-const caveDirections = document.getElementById('cave-directions');
-const caveHistory = document.getElementById('cave-history');
+// Shown when a field is empty, so the page never has blank gaps
+const EMPTY = 'Not recorded';
+
+// Readable text for land status (BRL-04: anything but OPEN gets the banner)
+const LAND_STATUS_TEXT = {
+    OPEN: 'Open',
+    RESTRICTED: 'Restricted access',
+    PERMIT_REQUIRED: 'Permit required',
+    CLOSED: 'Closed',
+    UNKNOWN: 'Land status unknown'
+};
+
+// Puts text in an element by id. textContent only, never innerHTML (no XSS from cave data)
+function setText(id, value) {
+    const empty = value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0);
+    document.getElementById(id).textContent = empty ? EMPTY : (Array.isArray(value) ? value.join(', ') : value);
+}
+
+// pg sends DECIMAL as a string ("120.50"), Number() drops the trailing zeros
+function meters(value) {
+    return value === null ? null : `${Number(value)} m`;
+}
+
+function showLandBanner(cave) {
+    if (cave.cave_land_status === 'OPEN') return; // stays hidden
+    document.getElementById('land-banner-title').textContent =
+        `Warning: ${LAND_STATUS_TEXT[cave.cave_land_status] || cave.cave_land_status}. Check access before visiting.`;
+    document.getElementById('land-banner-note').textContent = cave.cave_land_status_note || '';
+    document.getElementById('land-banner').hidden = false;
+}
+
+// Images load through the protected route: the browser sends the jwt cookie with <img> on the same site (NFR-07)
+function showImages(images) {
+    const box = document.getElementById('cave-images');
+    if (images.length === 0) {
+        box.textContent = 'No images yet.';
+        return;
+    }
+    for (const image of images) {
+        const img = document.createElement('img');
+        img.src = `/api/cave/images/${image.image_id}`;
+        img.alt = `Photo of the cave (image ${image.image_id})`;
+        img.loading = 'lazy'; // don't download every photo before the user scrolls to them
+        img.width = 300;
+        box.appendChild(img);
+    }
+}
+
+// Nearby list, nearest first from the API (FR-03.06). Warning mark if land isn't OPEN
+function showNearby(nearby) {
+    const list = document.getElementById('cave-nearby');
+    if (nearby.length === 0) {
+        const li = document.createElement('li');
+        li.textContent = 'No other caves within 10 km.';
+        list.appendChild(li);
+        return;
+    }
+    for (const n of nearby) {
+        const li = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = `cavepage.html?code=${encodeURIComponent(n.cave_code)}`;
+        link.textContent = `${n.cave_code} - ${n.cave_name}`;
+        li.appendChild(link);
+
+        const warning = n.cave_land_status === 'OPEN' ? '' : ` (${LAND_STATUS_TEXT[n.cave_land_status] || n.cave_land_status})`;
+        li.append(` ${Number(n.distance_km)} km${warning}`);
+        list.appendChild(li);
+    }
+}
+
+function showCave(cave) {
+    document.getElementById('cave-title').textContent = `${cave.cave_code} - ${cave.cave_name}`;
+    document.getElementById('cave-synonyms').textContent =
+        cave.cave_synonym && cave.cave_synonym.length ? `Also known as: ${cave.cave_synonym.join(', ')}` : '';
+    setText('local', [cave.cave_locality, cave.cave_province].filter(Boolean)); // "Locality, Province"
+
+    setText('cave-coords', cave.cave_latitude !== null ? `${Number(cave.cave_latitude)}, ${Number(cave.cave_longitude)}` : null);
+    setText('cave-length', meters(cave.cave_length));
+    setText('cave-depth', meters(cave.cave_depth));
+    setText('cave-exploration', cave.cave_exploration_status);
+    setText('cave-perspect', cave.cave_perspect);
+    setText('cave-tags', cave.cave_tags);
+    setText('cave-land-status', LAND_STATUS_TEXT[cave.cave_land_status]);
+    setText('cave-difficulty', cave.cave_difficulty); // null until an admin sets it (BRL-09)
+    setText('cave-skills', cave.cave_required_skills);
+    setText('cave-risk', cave.cave_risk);
+    setText('cave-condition', cave.cave_condition);
+    setText('cave-accessibility', cave.cave_accessibility);
+    setText('cave-airflow', cave.cave_airflow);
+    setText('cave-geo', cave.cave_geo_hydro);
+
+    setText('cave-description', cave.cave_description);
+    setText('cave-directions', cave.cave_position);
+    setText('cave-history', cave.cave_history);
+
+    showLandBanner(cave);
+    showImages(cave.images);
+    showNearby(cave.nearby);
+}
 
 async function loadCave() {
     try {
-        const res = await fetch(`/api/cave/${code}`);
+        const res = await fetch(`/api/cave/${encodeURIComponent(code)}`);
         if (res.status === 401) return window.location.href = 'login.html'; // not logged in
         if (res.status === 403) return window.location.href = 'terms.html'; // terms not accepted (blocked accounts get bounced to login from there)
         if (!res.ok) throw new Error('Cave not found');
         const data = await res.json();
-        const cave = data.data;
 
-        // update elements
-        caveTitle.textContent = `${cave.cave_code} - ${cave.cave_name}`;
-        local.textContent = cave.cave_locality;
-        caveDescription.textContent = cave.cave_description;
-        caveDirections.textContent = cave.cave_position;
-        caveHistory.textContent = cave.cave_history;
+        showCave(data.data);
+    } catch (err) {
+        console.error(err);
+        document.getElementById('cave-title').textContent = 'Cave not found';
+    }
+}
 
+// FR-05.16: only plain MEMBERs see the invite. CONTRIBUTOR and ADMIN can already suggest edits
+async function showInviteIfMember() {
+    try {
+        const res = await fetch('/api/auth/me');
+        if (!res.ok) return; // loadCave already handles 401/403 redirects, message just stays hidden
+        const data = await res.json();
+
+        if (data.data.user_role === 'MEMBER') {
+            document.getElementById('contributor-invite').hidden = false;
+        }
     } catch (err) {
         console.error(err);
     }
 }
 
 loadCave();
+showInviteIfMember();

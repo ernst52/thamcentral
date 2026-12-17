@@ -5,15 +5,58 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Document</title>
 </head>
-<body>
+<<body>
+    <!-- Land status warning, shown by JS when status is not OPEN (FR-03.08, BRL-04) -->
+    <div id="land-banner" hidden>
+        <strong id="land-banner-title"></strong>
+        <p id="land-banner-note"></p>
+    </div>
+
     <h1 id="cave-title"></h1>
+    <p id="cave-synonyms"></p>
     <p id="local"></p>
-    <h3 >Description</h3>
+
+    <!-- Cave data disclaimer (FR-03.09) -->
+    <p id="data-disclaimer">
+        Cave data comes from club surveys and member reports. It may be outdated, incomplete or wrong.
+        Check conditions and access rights yourself before any trip.
+    </p>
+
+    <h3>Details</h3>
+    <dl>
+        <dt>Coordinates</dt>        <dd id="cave-coords"></dd>
+        <dt>Length</dt>             <dd id="cave-length"></dd>
+        <dt>Depth</dt>              <dd id="cave-depth"></dd>
+        <dt>Exploration status</dt> <dd id="cave-exploration"></dd>
+        <dt>Prospect</dt>           <dd id="cave-perspect"></dd>
+        <dt>Tags</dt>               <dd id="cave-tags"></dd>
+        <dt>Land status</dt>        <dd id="cave-land-status"></dd>
+        <dt>Difficulty</dt>         <dd id="cave-difficulty"></dd>
+        <dt>Required skills</dt>    <dd id="cave-skills"></dd>
+        <dt>Risk</dt>               <dd id="cave-risk"></dd>
+        <dt>Condition</dt>          <dd id="cave-condition"></dd>
+        <dt>Accessibility</dt>      <dd id="cave-accessibility"></dd>
+        <dt>Airflow</dt>            <dd id="cave-airflow"></dd>
+        <dt>Geology / hydrology</dt><dd id="cave-geo"></dd>
+    </dl>
+
+    <h3>Description</h3>
     <p id="cave-description"></p>
     <h3>How to get there</h3>
     <p id="cave-directions"></p>
     <h3>History</h3>
     <p id="cave-history"></p>
+
+    <h3>Images</h3>
+    <div id="cave-images"></div>
+
+    <h3>Nearby caves (within 10 km)</h3>
+    <ul id="cave-nearby"></ul>
+
+    <!-- Shown by JS to MEMBERs only (FR-05.16) -->
+    <p id="contributor-invite" hidden>
+        Know something about this cave? Ask an admin to make you a contributor so you can suggest edits and photos.
+    </p>
 
     <h2><a href="map.html">Go back</a></h2>
 
