@@ -256,3 +256,67 @@ export async function softDeleteCave(code) {
     );
     return result.rows[0]; // undefined = no such cave, or already deleted
 }
+
+// CAVE MAP (FR-06.04)
+// Sets or replaces a cave's map in ONE query and hands back the OLD filename so the service can delete the old file
+// Inner SELECT ... FOR UPDATE grabs the old value and locks the row, so two uploads at once can't lose a file
+export async function setCaveMap(code, filename, mime, size, sourceUrl, uploadedBy) {
+    const result = await pool.query(
+        `UPDATE caves c
+         SET cave_map_filename = $2,
+             cave_map_mime = $3,
+             cave_map_size = $4,
+             cave_map_source_url = $5,
+             cave_map_uploaded_by = $6,
+             cave_map_uploaded_at = NOW()
+         FROM (
+             SELECT cave_id, cave_map_filename AS old_filename
+             FROM caves
+             WHERE cave_code = $1 AND cave_deleted_at IS NULL
+             FOR UPDATE
+         ) old
+         WHERE c.cave_id = old.cave_id
+         RETURNING c.cave_code, c.cave_map_mime, c.cave_map_size, c.cave_map_source_url,
+                   c.cave_map_uploaded_at, old.old_filename`,
+        [code, filename, mime, size, sourceUrl, uploadedBy]
+    );
+    return result.rows[0]; // undefined = no such cave or soft deleted; old_filename NULL = it had no map before
+}
+
+// For serving the map file. Only live caves that actually have a map
+export async function getCaveMap(code) {
+    const result = await pool.query(
+        `SELECT cave_map_filename, cave_map_mime
+         FROM caves
+         WHERE cave_code = $1
+           AND cave_deleted_at IS NULL
+           AND cave_map_filename IS NOT NULL`,
+        [code]
+    );
+    return result.rows[0]; // undefined = no cave, soft deleted, or no map → all 404
+}
+
+// Admin removes a map. Same trick as setCaveMap: clear the columns, hand back the old filename to delete from disk
+export async function clearCaveMap(code) {
+    const result = await pool.query(
+        `UPDATE caves c
+         SET cave_map_filename = NULL,
+             cave_map_mime = NULL,
+             cave_map_size = NULL,
+             cave_map_source_url = NULL,
+             cave_map_uploaded_by = NULL,
+             cave_map_uploaded_at = NULL
+         FROM (
+             SELECT cave_id, cave_map_filename AS old_filename
+             FROM caves
+             WHERE cave_code = $1
+               AND cave_deleted_at IS NULL
+               AND cave_map_filename IS NOT NULL
+             FOR UPDATE
+         ) old
+         WHERE c.cave_id = old.cave_id
+         RETURNING c.cave_code, old.old_filename`,
+        [code]
+    );
+    return result.rows[0]; // undefined = no cave, soft deleted, or nothing to remove → 404
+}

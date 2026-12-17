@@ -1,9 +1,9 @@
 import multer from 'multer';
 
 const MULTER_MESSAGES = { // multer's own errors have no .status, so they'd become 500
-    LIMIT_FILE_SIZE: 'Image must be 5 MB or smaller',
-    LIMIT_FILE_COUNT: 'Only one image per upload',
-    LIMIT_UNEXPECTED_FILE: 'Upload the file in the form-data field "image"'
+    LIMIT_FILE_SIZE: 'File too large (cave images max 5 MB, cave maps max 20 MB)',
+    LIMIT_FILE_COUNT: 'Only one file per upload',
+    LIMIT_UNEXPECTED_FILE: 'Wrong form-data field: use "image" for cave images, "map" for cave maps'
 };
 
 export function errorHandler(err, req, res, next){

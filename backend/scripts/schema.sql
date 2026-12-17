@@ -16,7 +16,12 @@ CREATE TABLE caves(
     cave_history TEXT, -- Steve got killed by creeper or null
     cave_position TEXT, -- How to get there
     cave_description TEXT, -- description
-    cave_map VARCHAR(255), -- Image url or null
+    cave_map_filename VARCHAR(64), -- random name on disk, never sent to clients (FR-06.04, NFR-07)
+    cave_map_mime VARCHAR(50), -- image/png, image/jpeg, image/webp, application/pdf
+    cave_map_size INT, -- bytes
+    cave_map_source_url TEXT, -- original URL for credit (Shepton surveys), NULL for admin uploads
+    cave_map_uploaded_by INT REFERENCES users(user_id), -- admin who uploaded, NULL for the import script
+    cave_map_uploaded_at TIMESTAMP WITH TIME ZONE, -- NULL = no map
     cave_accessibility VARCHAR(255), -- 64 emeralds or null
     cave_geo_hydro TEXT, -- permian limestone or null
     cave_land_status VARCHAR(20) NOT NULL DEFAULT 'UNKNOWN'

@@ -38,3 +38,36 @@ export const uploadCaveImage = multer({
     fileFilter,
     limits: { fileSize: 5 * 1024 * 1024, files: 1 } // 5 MB, one image per request
 }).single('image'); // form-data field name must be "image"
+
+// CAVE MAPS (FR-06.04): one per cave, images or PDF, bigger limit because surveys are large
+export const CAVE_MAP_DIR = path.join(__dirname, '../../uploads/maps');
+fs.mkdirSync(CAVE_MAP_DIR, { recursive: true });
+
+const MAP_ALLOWED = {
+    ...ALLOWED,                 // jpeg, png, webp
+    'application/pdf': '.pdf'
+};
+
+const mapStorage = multer.diskStorage({
+    destination: CAVE_MAP_DIR,
+    filename: (req, file, cb) => {
+        cb(null, crypto.randomBytes(16).toString('hex') + MAP_ALLOWED[file.mimetype]);
+    }
+});
+
+function mapFileFilter(req, file, cb) {
+    if (!MAP_ALLOWED[file.mimetype]) {
+        const err = new Error('Only JPEG, PNG, WEBP or PDF maps are allowed');
+        err.status = 400;
+        return cb(err);
+    }
+    cb(null, true);
+}
+
+export const CAVE_MAP_MAX_MB = 20;
+
+export const uploadCaveMap = multer({
+    storage: mapStorage,
+    fileFilter: mapFileFilter,
+    limits: { fileSize: CAVE_MAP_MAX_MB * 1024 * 1024, files: 1 }
+}).single('map'); // form-data field name must be "map"

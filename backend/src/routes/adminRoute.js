@@ -1,10 +1,10 @@
 import express from 'express';
 import { authMiddleware, requireRole } from '../middleware/auth.js';
 import { conCreateInvite, conListUsers, conUpdateStatus, conUpdateRole, conIssueResetCode, conRevokeCodes } from '../controllers/adminController.js';
-import { uploadCaveImage } from '../middleware/upload.js';
+import { uploadCaveImage, uploadCaveMap } from '../middleware/upload.js';
 import { conUploadCaveImage } from '../controllers/adminController.js';
 import { conDeleteCaveImage } from '../controllers/adminController.js';
-import { conCreateCave, conUpdateCave, conDeleteCave } from '../controllers/adminController.js';
+import { conCreateCave, conUpdateCave, conDeleteCave, conUploadCaveMap, conDeleteCaveMap } from '../controllers/adminController.js';
 import { validate } from '../middleware/validate.js';
 import { createCaveSchema, updateCaveSchema } from '../validators/caveValidator.js';
 
@@ -19,6 +19,7 @@ router.get('/users', conListUsers);
 router.post('/invites', conCreateInvite);
 router.post('/users/:id/reset-code', conIssueResetCode); // FR-05.17
 router.post('/caves/:code/images', uploadCaveImage, conUploadCaveImage); // NFR-07: multer runs AFTER auth + ADMIN check, so strangers can't even write a file
+router.post('/caves/:code/map', uploadCaveMap, conUploadCaveMap); // FR-06.04: one map per cave, uploading again replaces it
 router.post('/caves', validate(createCaveSchema), conCreateCave); // FR-06.01: auth + ADMIN (router.use) → Joi → controller
 
 // PATCH
@@ -30,5 +31,6 @@ router.patch('/caves/:code', validate(updateCaveSchema), conUpdateCave); // FR-0
 // DELETE
 router.delete('/images/:id', conDeleteCaveImage); // hard delete: row + file
 router.delete('/caves/:code', conDeleteCave); // FR-06.03: soft delete, no body so no Joi
+router.delete('/caves/:code/map', conDeleteCaveMap); // FR-06.04: removes map + file, cave stays
 
 export default router;

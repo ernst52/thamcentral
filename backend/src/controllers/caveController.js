@@ -1,4 +1,4 @@
-import { fetchCaveByParam, fetchCaveDetail, fetchMapCave, fetchCaveImage, fetchProvinces } from "../services/caveService.js";
+import { fetchCaveByParam, fetchCaveDetail, fetchMapCave, fetchCaveImage, fetchProvinces, fetchCaveMapFile } from "../services/caveService.js";
 
 // GET
 // For testing
@@ -101,6 +101,30 @@ export async function conGetCaveImage(req, res, next) {
             if (err) { // row exists but file is gone from disk
                 if (!res.headersSent) {
                     const notFound = new Error('Image not found');
+                    notFound.status = 404;
+                    return next(notFound);
+                }
+            }
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// GET /api/cave/:code/map: private survey map, only through here (FR-06.04, NFR-07)
+export async function conGetCaveMap(req, res, next) {
+    try {
+        const { filePath, mime } = await fetchCaveMapFile(req.params.code);
+
+        res.sendFile(filePath, {
+            headers: {
+                'Content-Type': mime, // the type WE stored, not guessed from the file
+                'Cache-Control': 'private, no-store' // same rule as images (BRL-01)
+            }
+        }, (err) => {
+            if (err) { // row says there's a map but the file is gone from disk
+                if (!res.headersSent) {
+                    const notFound = new Error('Map not found');
                     notFound.status = 404;
                     return next(notFound);
                 }

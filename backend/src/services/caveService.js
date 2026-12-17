@@ -1,8 +1,8 @@
 import fs from 'fs/promises';
 import path from 'path';
-import { getCaveByParam, getCaveByCode, getMapCave, getNearbyCaves, getProvinces, createCave, updateCave, softDeleteCave } from "../models/caveModel.js";
+import { getCaveByParam, getCaveByCode, getMapCave, getNearbyCaves, getProvinces, createCave, updateCave, softDeleteCave, setCaveMap, getCaveMap, clearCaveMap } from "../models/caveModel.js";
 import { createCaveImage, getCaveImageById, deleteCaveImage, getCaveImagesByCaveId } from '../models/caveImageModel.js';
-import { CAVE_IMAGE_DIR } from '../middleware/upload.js';
+import { CAVE_IMAGE_DIR, CAVE_MAP_DIR } from '../middleware/upload.js';
 
 
 // GET 
@@ -12,8 +12,15 @@ export async function fetchAllCaves() {
 }
 */
 
+// Clients never see the map's filename on disk (NFR-07), only whether a map exists
+function toPublicCave(cave) {
+    const { cave_map_filename, ...rest } = cave;
+    return { ...rest, has_map: cave_map_filename !== null };
+}
+
 export async function fetchCaveByParam(code, name, province, length_min, length_max, depth_min, depth_max, sort, order, pageSize, currentPage){
-    return await getCaveByParam(code, name, province, length_min, length_max, depth_min, depth_max, sort, order, pageSize, currentPage);
+    const { caves, totalCaves } = await getCaveByParam(code, name, province, length_min, length_max, depth_min, depth_max, sort, order, pageSize, currentPage);
+    return { caves: caves.map(toPublicCave), totalCaves };
 }
 
 export async function fetchCaveByCode(code) {
@@ -44,7 +51,7 @@ export async function fetchCaveDetail(code) {
             : []
     ]);
 
-    return { ...cave, images, nearby };
+    return { ...toPublicCave(cave), images, nearby };
 }
 
 export async function fetchMapCave(code, name, province, length_min, length_max, depth_min, depth_max, sort, order, search) {
@@ -59,7 +66,7 @@ export async function fetchProvinces() {
 // POST
 export async function addCave(caveData) {
     try {
-        return await createCave(caveData);
+        return toPublicCave(await createCave(caveData));
     } catch (err) {
         if (err.code === '23505') { // Postgres unique_violation on cave_code
             const conflict = new Error(`Cave code ${caveData.cave_code} already exists`);
@@ -78,7 +85,7 @@ export async function editCave(code, fields) {
         err.status = 404;
         throw err;
     }
-    return cave;
+    return toPublicCave(cave);
 }
 
 // DELETE (soft)
@@ -141,4 +148,71 @@ export async function removeCaveImage(id) {
     }
 
     return { image_id: image.image_id, image_cave_id: image.image_cave_id };
+}
+
+// CAVE MAP (FR-06.04)
+// POST: first upload OR replace. file = multer's req.file, or a look-alike { filename, mimetype, size, path } from the import script
+export async function uploadMap(code, file, uploadedBy, sourceUrl = null) {
+    if (!file) {
+        const err = new Error('Map file is required (form-data field "map")');
+        err.status = 400;
+        throw err;
+    }
+
+    let saved;
+    try {
+        saved = await setCaveMap(code, file.filename, file.mimetype, file.size, sourceUrl, uploadedBy);
+    } catch (err) {
+        await fs.unlink(file.path).catch(() => {}); // DB failed → no orphan file
+        throw err;
+    }
+
+    if (!saved) { // wrong code or soft deleted
+        await fs.unlink(file.path).catch(() => {});
+        const err = new Error('Cave not found');
+        err.status = 404;
+        throw err;
+    }
+
+    // Replaced an old map → its file is now unreachable, remove it from disk
+    if (saved.old_filename) {
+        await fs.unlink(path.join(CAVE_MAP_DIR, saved.old_filename))
+            .catch(err => console.error(`Could not delete old map ${saved.old_filename}: ${err.message}`));
+    }
+
+    const { old_filename, ...map } = saved; // never send filenames to the client
+    return map; // cave_code, mime, size, source_url, uploaded_at
+}
+
+// GET: where the map file is + its type, for sendFile
+export async function fetchCaveMapFile(code) {
+    const map = await getCaveMap(code);
+    if (!map) { // no cave, soft deleted, or no map, same answer
+        const err = new Error('Map not found');
+        err.status = 404;
+        throw err;
+    }
+    return {
+        filePath: path.join(CAVE_MAP_DIR, map.cave_map_filename),
+        mime: map.cave_map_mime
+    };
+}
+
+// DELETE: hard delete of the map (cave stays). Row first, then file, same order as removeCaveImage
+export async function removeMap(code) {
+    const cleared = await clearCaveMap(code);
+    if (!cleared) { // no cave, soft deleted, or no map
+        const err = new Error('Map not found');
+        err.status = 404;
+        throw err;
+    }
+
+    try {
+        await fs.unlink(path.join(CAVE_MAP_DIR, cleared.old_filename));
+    } catch (err) {
+        // file already missing or locked: row no longer points at it, so it's unreachable anyway
+        console.error(`Could not delete map file ${cleared.old_filename}: ${err.message}`);
+    }
+
+    return { cave_code: cleared.cave_code }; // no filename out
 }

@@ -1,5 +1,5 @@
 import { createInvite, listUsers, changeUserStatus, changeUserRole, issueResetCode, revokeUserCodes } from '../services/adminService.js';
-import { addCaveImage, removeCaveImage, addCave, editCave, removeCave } from '../services/caveService.js';
+import { addCaveImage, removeCaveImage, addCave, editCave, removeCave, uploadMap, removeMap } from '../services/caveService.js';
 
 // POST
 export async function conCreateInvite(req, res, next) {
@@ -192,6 +192,21 @@ export async function conUploadCaveImage(req, res, next) {
     }
 }
 
+// POST UPLOAD / REPLACE CAVE MAP (FR-06.04)
+export async function conUploadCaveMap(req, res, next) {
+    try {
+        const map = await uploadMap(req.params.code, req.file, req.user.user_id); // req.file comes from multer
+
+        console.log(`Admin ${req.user.user_username} uploaded map for cave ${map.cave_code}`);
+        res.status(201).json({
+            success: true,
+            data: map // cave_code, mime, size, source_url (null), uploaded_at, no filename
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
 // DELETE
 export async function conDeleteCaveImage(req, res, next) {
     try {
@@ -208,6 +223,21 @@ export async function conDeleteCaveImage(req, res, next) {
         res.status(200).json({
             success: true,
             data: image
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// DELETE CAVE MAP (FR-06.04). Hard delete: columns cleared + file removed, cave stays
+export async function conDeleteCaveMap(req, res, next) {
+    try {
+        const result = await removeMap(req.params.code);
+
+        console.log(`Admin ${req.user.user_username} deleted map of cave ${result.cave_code}`);
+        res.status(200).json({
+            success: true,
+            data: result // { cave_code }
         });
     } catch(err) {
         next(err)

@@ -1,5 +1,5 @@
 import express from 'express';
-import { conGetCaveByParam, conGetCaveByCode, conGetMapCave, conGetCaveImage, conGetProvinces } from '../controllers/caveController.js';
+import { conGetCaveByParam, conGetCaveByCode, conGetMapCave, conGetCaveImage, conGetProvinces, conGetCaveMap } from '../controllers/caveController.js';
 
 const router = express.Router(); // Using router
 
@@ -14,5 +14,7 @@ router.get('/provinces', conGetProvinces); // must be above /:code, or "province
 router.get('/images/:id', conGetCaveImage); // private image, only through here (NFR-07, CON-06)
 
 router.get('/:code', conGetCaveByCode);
+
+router.get('/:code/map', conGetCaveMap); // private survey map (FR-06.04, NFR-07). Not /map/:code: /map is the map-pins route above
 
 export default router;
