@@ -214,6 +214,7 @@ function loadMarkers(caves) {
         ${isWarning ? '⚠️ ' : ''}Land status: ${LAND_STATUS_TEXT[cave.cave_land_status] || 'Unknown'}<br>
         Exploration status: ${cave.cave_exploration_status}<br>
         Perspect: ${cave.cave_perspect === null ? "Unknown" : cave.cave_perspect}<br>
+        Difficulty: ${cave.cave_difficulty ?? "Not recorded"}<br>
         Length: ${parseFloat(cave.cave_length) === 0 || cave.cave_length === null ? "Unknown" : cave.cave_length + "m"}<br>
         Depth: ${parseFloat(cave.cave_depth) === 0 || cave.cave_depth === null ? "Unknown" : cave.cave_depth + "m"}<br>
         Coordinates: ${cave.cave_latitude}, ${cave.cave_longitude}
