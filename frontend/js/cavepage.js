@@ -95,7 +95,7 @@ function showMapCredit(sourceUrl) {
     link.target = '_blank';
     link.rel = 'noopener';
     link.textContent = url.hostname.endsWith('shepton.org.uk') ? 'Shepton Mallet Caving Club' : url.hostname;
-    credit.append('Survey: ', link);
+    credit.append('Source: ', link);
     credit.hidden = false;
 }
 
