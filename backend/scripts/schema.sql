@@ -101,5 +101,24 @@ CREATE TABLE cave_images(
 
 CREATE INDEX idx_cave_images_cave_id ON cave_images(image_cave_id); -- cave page loads all images of one cave (Day 12)
 
---Haversine for later
+-- CHANGE REQUESTS (contributor proposes, admin approves or rejects: FR-06.05, .07)
+CREATE TABLE change_requests(
+    request_id SERIAL PRIMARY KEY,
+    request_type VARCHAR(10) NOT NULL CHECK (request_type IN ('ADD','EDIT','DELETE')),
+    request_cave_id INT REFERENCES caves(cave_id), -- cave to edit/delete, NULL for a new cave (ADD)
+    request_data JSONB, -- proposed cave fields {"cave_name": "..."}, NULL for DELETE
+    request_reason TEXT, -- required for DELETE, optional for the others
+    request_status VARCHAR(10) NOT NULL DEFAULT 'PENDING' CHECK (request_status IN ('PENDING','APPROVED','REJECTED')),
+    request_submitted_by INT NOT NULL REFERENCES users(user_id), -- the contributor
+    request_reviewed_by INT REFERENCES users(user_id), -- admin who approved/rejected (Day 19)
+    request_reviewed_at TIMESTAMP WITH TIME ZONE, -- NULL = not reviewed yet
+    request_created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    CONSTRAINT change_requests_fields_check CHECK ( -- each type must carry the fields it needs
+        (request_type = 'ADD' AND request_data IS NOT NULL)
+        OR (request_type = 'EDIT' AND request_cave_id IS NOT NULL AND request_data IS NOT NULL)
+        OR (request_type = 'DELETE' AND request_cave_id IS NOT NULL AND request_reason IS NOT NULL)
+    )
+);
+
+
 

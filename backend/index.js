@@ -12,6 +12,7 @@ import caveRouter from './src/routes/caveRoute.js'
 import authRouter from './src/routes/authRoute.js'
 import adminRouter from './src/routes/adminRoute.js'
 import termsRouter from './src/routes/termsRoute.js'
+import changeRequestRouter from './src/routes/changeRequestRoute.js'
 import { errorHandler } from './src/middleware/errorHandler.js';
 import { authMiddleware, requireTerms } from './src/middleware/auth.js';
 
@@ -48,6 +49,9 @@ app.use('/api/admin', adminRouter);
 
 // Terms
 app.use('/api/terms', termsRouter);
+
+// Change requests (contributor proposals)
+app.use('/api/requests', authMiddleware, requireTerms, changeRequestRouter);
 
 // Error handler
 app.use(errorHandler)
