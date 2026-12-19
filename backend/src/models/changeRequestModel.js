@@ -1,5 +1,6 @@
 // Route → Controller → Service → Model
 import pool from '../config/db.js';
+import { createCave, updateCave, softDeleteCave } from './caveModel.js';
 
 // POST
 // Saves a contributor's proposal (FR-06.05, .07). The caves table is NOT touched here, only on approval (Day 19)
@@ -53,4 +54,156 @@ export async function getRequestImageById(imageId) {
         [imageId]
     );
     return result.rows[0]; // undefined if not found
+}
+
+// Admin review list (FR-06.09). status = 'PENDING' | 'APPROVED' | 'REJECTED', or null for all
+// LEFT JOIN caves: ADD requests have no cave yet, a normal JOIN would hide them
+export async function getChangeRequests(status) {
+    const result = await pool.query(
+        `SELECT r.request_id, r.request_type, r.request_status, r.request_reason, r.request_created_at,
+            c.cave_code,
+            COALESCE(c.cave_name, r.request_data->>'cave_name') AS cave_name, -- ADD: use the proposed name
+            u.user_username AS submitted_by,
+            (SELECT COUNT(*)::int FROM change_request_images WHERE request_image_request_id = r.request_id) AS image_count
+         FROM change_requests r
+         JOIN users u ON u.user_id = r.request_submitted_by
+         LEFT JOIN caves c ON c.cave_id = r.request_cave_id
+         WHERE $1::varchar IS NULL OR r.request_status = $1
+         ORDER BY r.request_created_at ASC`,
+        [status]
+    );
+    return result.rows; // oldest first, so nobody's request waits forever. [] if none
+}
+
+// Everything the admin needs to decide on one request (FR-06.09): proposal, the cave as it is NOW, and the photos
+export async function getChangeRequestDetail(id) {
+    const result = await pool.query(
+        `SELECT r.*,
+            s.user_username AS submitted_by,
+            v.user_username AS reviewed_by,
+            to_jsonb(c) - 'cave_map_filename' AS current_cave, -- whole cave as one object, minus the private filename (NFR-07)
+            COALESCE((
+                SELECT json_agg(json_build_object('request_image_id', i.request_image_id, 'request_image_mime', i.request_image_mime)
+                                ORDER BY i.request_image_id)
+                FROM change_request_images i
+                WHERE i.request_image_request_id = r.request_id
+            ), '[]') AS images
+         FROM change_requests r
+         JOIN users s ON s.user_id = r.request_submitted_by
+         LEFT JOIN users v ON v.user_id = r.request_reviewed_by -- nobody yet while PENDING
+         LEFT JOIN caves c ON c.cave_id = r.request_cave_id     -- no cave yet for ADD
+         WHERE r.request_id = $1`,
+        [id]
+    );
+    return result.rows[0]; // undefined if not found. current_cave is null for ADD
+}
+
+// PATCH
+// Admin rejects a request (FR-06.11). Cave is not touched. The PENDING check is inside the UPDATE,
+// so if two admins decide at the same moment, only the first one counts
+export async function rejectChangeRequest(id, reviewedBy, note) {
+    const result = await pool.query(
+        `UPDATE change_requests
+         SET request_status = 'REJECTED',
+             request_reviewed_by = $2,
+             request_reviewed_at = NOW(),
+             request_review_note = $3
+         WHERE request_id = $1 AND request_status = 'PENDING'
+         RETURNING request_id, request_type, request_status, request_review_note, request_reviewed_at`,
+        [id, reviewedBy, note]
+    );
+    return result.rows[0]; // undefined = no such request, or already reviewed
+}
+
+// DELETE
+// Removes every image row of one request and hands back the filenames, so the service can delete the files
+// Call it AFTER the request is rejected: uploads only work while PENDING, so no new photo can appear behind it
+export async function deleteRequestImages(requestId) {
+    const result = await pool.query(
+        `DELETE FROM change_request_images
+         WHERE request_image_request_id = $1
+         RETURNING request_image_filename`,
+        [requestId]
+    );
+    return result.rows.map(row => row.request_image_filename); // [] if it had no photos
+}
+
+// PATCH
+// Admin approves a request (FR-06.10): change the cave + publish the photos + mark APPROVED, in ONE transaction
+export async function approveChangeRequest(id, reviewedBy, caveCode) {
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+
+        // FOR UPDATE locks the request, so it can't be approved twice or rejected at the same moment
+        const requestResult = await client.query(
+            `SELECT r.*, c.cave_code
+             FROM change_requests r
+             LEFT JOIN caves c ON c.cave_id = r.request_cave_id
+             WHERE r.request_id = $1 AND r.request_status = 'PENDING'
+             FOR UPDATE OF r`,
+            [id]
+        );
+        const request = requestResult.rows[0];
+        if (!request) {
+            await client.query('ROLLBACK');
+            return undefined; // reviewed in the meantime
+        }
+
+        // 1. Change the cave. Passing client keeps these inside this transaction
+        let cave;
+        if (request.request_type === 'ADD') {
+            cave = await createCave({ ...request.request_data, cave_code: caveCode }, client);
+        } else if (request.request_type === 'DELETE') {
+            cave = await softDeleteCave(request.cave_code, client);
+        } else if (Object.keys(request.request_data).length > 0) {
+            cave = await updateCave(request.cave_code, request.request_data, client);
+        } else { // photo-only EDIT: nothing to update, just make sure the cave is still live
+            const caveResult = await client.query(
+                `SELECT cave_id, cave_code FROM caves
+                 WHERE cave_id = $1 AND cave_deleted_at IS NULL
+                 FOR UPDATE`,
+                [request.request_cave_id]
+            );
+            cave = caveResult.rows[0];
+        }
+        if (!cave) {
+            await client.query('ROLLBACK');
+            return undefined; // cave was deleted after the request was sent
+        }
+
+        // 2. Move the photos to the cave. Files stay where they are, only the rows move, so each file has ONE owner
+        await client.query(
+            `WITH moved AS (
+                DELETE FROM change_request_images
+                WHERE request_image_request_id = $1
+                RETURNING request_image_id, request_image_filename, request_image_mime, request_image_size
+             )
+             INSERT INTO cave_images (image_cave_id, image_filename, image_mime, image_size, image_uploaded_by)
+             SELECT $2::int, request_image_filename, request_image_mime, request_image_size, $3::int
+             FROM moved
+             ORDER BY request_image_id`,
+            [id, cave.cave_id, request.request_submitted_by] // credit the contributor, not the admin
+        );
+
+        // 3. Mark it approved. ADD also gets linked to the cave it created
+        const approvedResult = await client.query(
+            `UPDATE change_requests
+             SET request_status = 'APPROVED',
+                 request_reviewed_by = $2,
+                 request_reviewed_at = NOW(),
+                 request_cave_id = $3
+             WHERE request_id = $1
+             RETURNING request_id, request_type, request_cave_id, request_status, request_reviewed_at`,
+            [id, reviewedBy, cave.cave_id]
+        );
+
+        await client.query('COMMIT');
+        return { ...approvedResult.rows[0], cave_code: cave.cave_code };
+    } catch (err) {
+        await client.query('ROLLBACK'); // e.g. cave code already taken: nothing at all is changed
+        throw err;
+    } finally {
+        client.release();
+    }
 }

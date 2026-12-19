@@ -211,12 +211,12 @@ const CAVE_WRITABLE_COLUMNS = [
 ];
 
 // Admin adds a cave (FR-06.01). cave = validated req.body, only the fields the admin sent
-export async function createCave(cave) {
+export async function createCave(cave, db = pool) {
     const columns = Object.keys(cave).filter(col => CAVE_WRITABLE_COLUMNS.includes(col));
     const values = columns.map(col => cave[col]);
     const placeholders = columns.map((col, i) => `$${i + 1}`); // ['$1', '$2', ...]
 
-    const result = await pool.query(
+    const result = await db.query(
         `INSERT INTO caves (${columns.join(', ')})
          VALUES (${placeholders.join(', ')})
          RETURNING *`,
@@ -227,14 +227,14 @@ export async function createCave(cave) {
 
 // PATCH
 // Admin edits a cave (FR-06.02). fields = validated req.body, only the fields the admin is changing
-export async function updateCave(code, fields) {
+export async function updateCave(code, fields, db = pool) {
     const columns = Object.keys(fields).filter(col => CAVE_WRITABLE_COLUMNS.includes(col) && col !== 'cave_code'); // code never changes
     const values = columns.map(col => fields[col]);
     const setClause = columns.map((col, i) => `${col} = $${i + 1}`); // ['cave_name = $1', 'cave_risk = $2', ...]
 
     values.push(code); // code is the last value, so its number is values.length
 
-    const result = await pool.query(
+    const result = await db.query(
         `UPDATE caves
          SET ${setClause.join(', ')}
          WHERE cave_code = $${values.length} AND cave_deleted_at IS NULL
@@ -246,8 +246,8 @@ export async function updateCave(code, fields) {
 
 // DELETE (soft)
 // Admin removes a cave (FR-06.03). Row stays in the DB, just hidden everywhere
-export async function softDeleteCave(code) {
-    const result = await pool.query(
+export async function softDeleteCave(code, db = pool) {
+    const result = await db.query(
         `UPDATE caves
          SET cave_deleted_at = NOW()
          WHERE cave_code = $1 AND cave_deleted_at IS NULL

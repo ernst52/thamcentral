@@ -1,4 +1,4 @@
-import { submitChangeRequest, addRequestImage, fetchRequestImage } from '../services/changeRequestService.js';
+import { submitChangeRequest, addRequestImage, fetchRequestImage, fetchChangeRequests, fetchChangeRequestDetail, rejectRequest, approveRequest } from '../services/changeRequestService.js';
 
 // POST CHANGE REQUEST (FR-06.05, .07). req.body is already cleaned by validate(changeRequestSchema)
 export async function conSubmitChangeRequest(req, res, next) {
@@ -67,6 +67,64 @@ export async function conGetRequestImage(req, res, next) {
                     return next(notFound);
                 }
             }
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// ADMIN: GET REQUEST LIST (FR-06.09). ?status=PENDING (default) | APPROVED | REJECTED | ALL
+export async function conListChangeRequests(req, res, next) {
+    try {
+        const requests = await fetchChangeRequests(req.query.status);
+
+        res.status(200).json({
+            success: true,
+            data: requests
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// ADMIN: GET ONE REQUEST (FR-06.09). req.requestId comes from checkRequestId
+export async function conGetChangeRequest(req, res, next) {
+    try {
+        const request = await fetchChangeRequestDetail(req.requestId);
+
+        res.status(200).json({
+            success: true,
+            data: request // request_data = proposed, current_cave = now, images = ids
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// ADMIN: REJECT (FR-06.11). req.body is already cleaned by validate(rejectRequestSchema)
+export async function conRejectRequest(req, res, next) {
+    try {
+        const request = await rejectRequest(req.requestId, req.user.user_id, req.body.request_review_note);
+
+        console.log(`Admin ${req.user.user_username} rejected request ${request.request_id}`);
+        res.status(200).json({
+            success: true,
+            data: request
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// ADMIN: APPROVE (FR-06.10). req.body is already cleaned by validate(approveRequestSchema)
+export async function conApproveRequest(req, res, next) {
+    try {
+        const request = await approveRequest(req.requestId, req.user.user_id, req.body.cave_code); // cave_code only for ADD
+
+        console.log(`Admin ${req.user.user_username} approved ${request.request_type} request ${request.request_id} (cave ${request.cave_code})`);
+        res.status(200).json({
+            success: true,
+            data: request
         });
     } catch(err) {
         next(err)

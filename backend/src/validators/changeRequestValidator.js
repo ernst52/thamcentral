@@ -37,3 +37,14 @@ export const changeRequestSchema = Joi.object({
         otherwise: Joi.string().trim().max(2000).allow('', null)
     })
 });
+
+// PATCH /api/admin/requests/:id/reject (FR-06.11). The contributor must be told why
+export const rejectRequestSchema = Joi.object({
+    request_review_note: Joi.string().trim().max(2000).required()
+});
+
+// PATCH /api/admin/requests/:id/approve (FR-06.10). Admin picks the code when approving a new cave
+// Optional here because only ADD needs it, and the type is in the DB, not in this body. The service checks that part
+export const approveRequestSchema = Joi.object({
+    cave_code: createCaveSchema.extract('cave_code').optional() // same rule as the admin form: 1-10 letters, digits or -
+});

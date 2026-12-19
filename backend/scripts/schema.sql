@@ -112,6 +112,7 @@ CREATE TABLE change_requests(
     request_submitted_by INT NOT NULL REFERENCES users(user_id), -- the contributor
     request_reviewed_by INT REFERENCES users(user_id), -- admin who approved/rejected (Day 19)
     request_reviewed_at TIMESTAMP WITH TIME ZONE, -- NULL = not reviewed yet
+    request_review_note TEXT, -- why it was rejected, required when rejecting (FR-06.11)
     request_created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     CONSTRAINT change_requests_fields_check CHECK ( -- each type must carry the fields it needs
         (request_type = 'ADD' AND request_data IS NOT NULL)
