@@ -9,7 +9,7 @@ const addDataSchema = createCaveSchema.keys({
 
 const editDataSchema = updateCaveSchema.keys({ // cave_code is already forbidden there
     cave_difficulty: Joi.forbidden()
-});
+}).min(0); // {} is allowed: photo-only request, images are uploaded after (FR-06.06)
 
 // POST /api/requests (FR-06.05, .07). What's required depends on request_type
 export const changeRequestSchema = Joi.object({

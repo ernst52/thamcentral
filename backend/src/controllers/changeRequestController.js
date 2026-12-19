@@ -1,4 +1,4 @@
-import { submitChangeRequest } from '../services/changeRequestService.js';
+import { submitChangeRequest, addRequestImage, fetchRequestImage } from '../services/changeRequestService.js';
 
 // POST CHANGE REQUEST (FR-06.05, .07). req.body is already cleaned by validate(changeRequestSchema)
 export async function conSubmitChangeRequest(req, res, next) {
@@ -9,6 +9,64 @@ export async function conSubmitChangeRequest(req, res, next) {
         res.status(201).json({
             success: true,
             data: request // request_status is always PENDING here
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// POST REQUEST IMAGE (FR-06.06). One photo per call, only on the contributor's own pending request
+export async function conUploadRequestImage(req, res, next) {
+    try {
+        const image = await addRequestImage(req.requestId, req.file, req.user.user_id); // req.file comes from multer
+
+        console.log(`Contributor ${req.user.user_username} added image ${image.request_image_id} to request ${req.requestId}`);
+        res.status(201).json({
+            success: true,
+            data: image // ids, mime, size, created_at, no filename
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// Runs BEFORE multer, so a bad id like "abc" is refused before any file is written to disk
+export function checkRequestId(req, res, next) {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1 || id > 2147483647) { // 2147483647 = biggest Postgres INT
+        const err = new Error('Invalid request id');
+        err.status = 400;
+        return next(err);
+    }
+    req.requestId = id;
+    next();
+}
+
+// GET REQUEST IMAGE: private, submitter and admins only (FR-06.06, NFR-07)
+export async function conGetRequestImage(req, res, next) {
+    try {
+        const id = parseInt(req.params.id);
+        if (!id) {
+            const err = new Error('Invalid image id');
+            err.status = 400;
+            return next(err);
+        }
+
+        const { filePath, mime } = await fetchRequestImage(id, req.user);
+
+        res.sendFile(filePath, {
+            headers: {
+                'Content-Type': mime, // the type WE stored, not guessed from the file
+                'Cache-Control': 'private, no-store' // same rule as cave images (BRL-01)
+            }
+        }, (err) => {
+            if (err) { // row exists but file is gone from disk
+                if (!res.headersSent) {
+                    const notFound = new Error('Image not found');
+                    notFound.status = 404;
+                    return next(notFound);
+                }
+            }
         });
     } catch(err) {
         next(err)

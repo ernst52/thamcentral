@@ -120,5 +120,18 @@ CREATE TABLE change_requests(
     )
 );
 
+-- CHANGE REQUEST IMAGES (photos attached to a proposal: FR-06.06)
+-- Files share backend/uploads/caves with cave_images, so approval (Day 19) only adds a cave_images row, no file moving
+CREATE TABLE change_request_images(
+    request_image_id SERIAL PRIMARY KEY,
+    request_image_request_id INT NOT NULL REFERENCES change_requests(request_id) ON DELETE CASCADE,
+    request_image_filename VARCHAR(100) UNIQUE NOT NULL, -- random name on disk, never sent to clients
+    request_image_mime VARCHAR(30) NOT NULL CHECK (request_image_mime IN ('image/jpeg','image/png','image/webp')),
+    request_image_size INT NOT NULL, -- bytes
+    request_image_created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE INDEX idx_change_request_images_request_id ON change_request_images(request_image_request_id); -- admin review loads all images of one request (Day 19)
+
 
 
