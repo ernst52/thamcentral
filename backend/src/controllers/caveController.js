@@ -1,4 +1,4 @@
-import { fetchCaveByParam, fetchCaveDetail, fetchMapCave, fetchCaveImage, fetchProvinces, fetchCaveMapFile, fetchCaveChangelog } from "../services/caveService.js";
+import { fetchCaveByParam, fetchCaveDetail, fetchMapCave, fetchCaveImage, fetchProvinces, fetchCaveMapFile, fetchCaveChangelog, fetchHomepage } from "../services/caveService.js";
 
 // GET
 // For testing
@@ -88,6 +88,20 @@ export async function conGetProvinces(req, res, next) {
         res.status(200).json({
             success: true,
             data: provinces
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// GET /api/cave/home: homepage lists (F-04). Any logged-in member who accepted the terms, checked before the router
+export async function conGetHomepage(req, res, next) {
+    try {
+        const homepage = await fetchHomepage();
+
+        res.status(200).json({
+            success: true,
+            data: homepage // { beginner, longest, deepest, recent }
         });
     } catch(err) {
         next(err)

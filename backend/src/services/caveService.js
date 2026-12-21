@@ -1,6 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
-import { getCaveByParam, getCaveByCode, getMapCave, getNearbyCaves, getProvinces, createCaveLogged, updateCaveLogged, softDeleteCaveLogged, setCaveMap, getCaveMap, clearCaveMap } from "../models/caveModel.js";
+import { getCaveByParam, getCaveByCode, getMapCave, getNearbyCaves, getProvinces, createCaveLogged, updateCaveLogged, softDeleteCaveLogged, setCaveMap, getCaveMap, clearCaveMap, getTopCaves, getBeginnerCaves, getRecentlyAddedCaves } from "../models/caveModel.js";
 import { createCaveImage, getCaveImageById, deleteCaveImage, getCaveImagesByCaveId } from '../models/caveImageModel.js';
 import { CAVE_IMAGE_DIR, CAVE_MAP_DIR } from '../middleware/upload.js';
 import { getChangelogByCaveId } from '../models/changelogModel.js';
@@ -67,6 +67,21 @@ export async function fetchMapCave(code, name, province, length_min, length_max,
 
 export async function fetchProvinces() {
     return await getProvinces();
+}
+
+// Homepage lists (F-04). Longest/deepest are automatic by measurement (user chose: no admin picking)
+const HOME_LIST_LIMIT = 10;
+
+export async function fetchHomepage() {
+    // 4 independent reads, so run them at the same time instead of one after another
+    const [beginner, longest, deepest, recent] = await Promise.all([
+        getBeginnerCaves(HOME_LIST_LIMIT),
+        getTopCaves('cave_length', HOME_LIST_LIMIT),
+        getTopCaves('cave_depth', HOME_LIST_LIMIT),
+        getRecentlyAddedCaves(HOME_LIST_LIMIT)
+    ]);
+
+    return { beginner, longest, deepest, recent }; // every list can be [], frontend shows "nothing yet"
 }
 
 // ADMIN CAVE CRUD (FR-06.01-03). Every change also writes a changelog entry (FR-06.08), adminId = who did it

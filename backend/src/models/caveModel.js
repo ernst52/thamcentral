@@ -128,6 +128,62 @@ export async function getProvinces() {
     return result.rows.map(row => row.cave_province); // ["Chiang Mai", "Mae Hong Son", ...]
 }
 
+// Homepage top 10 lists (F-04). One function for both, the column decides which list
+// Only these two columns are allowed: the column name goes into the SQL text, and $1 placeholders can't hold column names
+const TOP_CAVE_COLUMNS = ['cave_length', 'cave_depth'];
+
+export async function getTopCaves(column, limit) {
+    if (!TOP_CAVE_COLUMNS.includes(column)) {
+        throw new Error(`getTopCaves: column ${column} not allowed`); // programmer mistake, so it should stay a 500
+    }
+
+    const result = await pool.query(
+        `SELECT cave_code, cave_name, cave_province, cave_length, cave_depth,
+                cave_land_status, cave_difficulty
+         FROM caves
+         WHERE cave_deleted_at IS NULL
+           AND ${column} IS NOT NULL
+         ORDER BY ${column} DESC, cave_code ASC
+         LIMIT $1`,
+        [limit]
+    );
+    return result.rows; // longest/deepest first
+}
+
+// Homepage beginner list (F-04). Only caves an admin has marked BEGINNER: NULL difficulty means "not rated yet", not easy
+export async function getBeginnerCaves(limit) {
+    const result = await pool.query(
+        `SELECT cave_code, cave_name, cave_province, cave_length, cave_depth,
+                cave_land_status, cave_difficulty
+         FROM caves
+         WHERE cave_deleted_at IS NULL
+           AND cave_difficulty = 'BEGINNER'
+         ORDER BY cave_name ASC, cave_code ASC
+         LIMIT $1`,
+        [limit]
+    );
+    return result.rows; // [] until an admin marks some caves BEGINNER
+}
+
+// Homepage "recently added" list (optional F-04 extra). A cave counts as added when it has an ADD changelog entry,
+// so the 6,293 KML caves never show here, only caves added later by an admin or an approved request
+// No submitter/approver names: members see this list too. Deleted caves are left out (FR-06.03)
+export async function getRecentlyAddedCaves(limit) {
+    const result = await pool.query(
+        `SELECT c.cave_code, c.cave_name, c.cave_province, c.cave_length, c.cave_depth,
+                c.cave_land_status, c.cave_difficulty,
+                l.changelog_created_at AS added_at
+         FROM cave_changelog l
+         JOIN caves c ON c.cave_id = l.changelog_cave_id
+         WHERE l.changelog_action = 'ADD'
+           AND c.cave_deleted_at IS NULL
+         ORDER BY l.changelog_created_at DESC, l.changelog_id DESC
+         LIMIT $1`,
+        [limit]
+    );
+    return result.rows; // newest first, [] if nothing has been added since the import
+}
+
 export async function getMapCave(code, name, province, length_min, length_max, depth_min, depth_max, sort, order, search) {
     // We do this since if user only filters by name and not province query will breaks because province is undefined
     const conditions = ['cave_deleted_at IS NULL']; // soft-deleted caves never show up (FR-06.03)
