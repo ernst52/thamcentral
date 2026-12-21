@@ -1,5 +1,6 @@
 import express from 'express';
-import { conGetCaveByParam, conGetCaveByCode, conGetMapCave, conGetCaveImage, conGetProvinces, conGetCaveMap } from '../controllers/caveController.js';
+import { conGetCaveByParam, conGetCaveByCode, conGetMapCave, conGetCaveImage, conGetProvinces, conGetCaveMap, conGetCaveChangelog } from '../controllers/caveController.js';
+import { requireRole } from '../middleware/auth.js';
 
 const router = express.Router(); // Using router
 
@@ -16,5 +17,7 @@ router.get('/images/:id', conGetCaveImage); // private image, only through here 
 router.get('/:code', conGetCaveByCode);
 
 router.get('/:code/map', conGetCaveMap); // private survey map (FR-06.04, NFR-07). Not /map/:code: /map is the map-pins route above
+
+router.get('/:code/changelog', requireRole('CONTRIBUTOR', 'ADMIN'), conGetCaveChangelog); // FR-06.08: members can't see who changed what
 
 export default router;

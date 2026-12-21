@@ -1,6 +1,7 @@
 // Route → Controller → Service → Model
 import pool from '../config/db.js';
 import { createCave, updateCave, softDeleteCave } from './caveModel.js';
+import { createChangelogEntry, buildCaveChanges } from './changelogModel.js';
 
 // POST
 // Saves a contributor's proposal (FR-06.05, .07). The caves table is NOT touched here, only on approval (Day 19)
@@ -129,7 +130,7 @@ export async function deleteRequestImages(requestId) {
 }
 
 // PATCH
-// Admin approves a request (FR-06.10): change the cave + publish the photos + mark APPROVED, in ONE transaction
+// Admin approves a request (FR-06.10): change the cave + publish the photos + write the changelog + mark APPROVED, in ONE transaction
 export async function approveChangeRequest(id, reviewedBy, caveCode) {
     const client = await pool.connect();
     try {
@@ -137,9 +138,8 @@ export async function approveChangeRequest(id, reviewedBy, caveCode) {
 
         // FOR UPDATE locks the request, so it can't be approved twice or rejected at the same moment
         const requestResult = await client.query(
-            `SELECT r.*, c.cave_code
+            `SELECT r.*
              FROM change_requests r
-             LEFT JOIN caves c ON c.cave_id = r.request_cave_id
              WHERE r.request_id = $1 AND r.request_status = 'PENDING'
              FOR UPDATE OF r`,
             [id]
@@ -150,30 +150,37 @@ export async function approveChangeRequest(id, reviewedBy, caveCode) {
             return undefined; // reviewed in the meantime
         }
 
-        // 1. Change the cave. Passing client keeps these inside this transaction
-        let cave;
-        if (request.request_type === 'ADD') {
-            cave = await createCave({ ...request.request_data, cave_code: caveCode }, client);
-        } else if (request.request_type === 'DELETE') {
-            cave = await softDeleteCave(request.cave_code, client);
-        } else if (Object.keys(request.request_data).length > 0) {
-            cave = await updateCave(request.cave_code, request.request_data, client);
-        } else { // photo-only EDIT: nothing to update, just make sure the cave is still live
-            const caveResult = await client.query(
-                `SELECT cave_id, cave_code FROM caves
+        // 1. EDIT/DELETE: lock the cave as it is NOW. These are the "old" values for the changelog,
+        //    and nobody can change the cave between this read and our update
+        let oldCave = null; // stays null for ADD, there is no cave yet
+        if (request.request_type !== 'ADD') {
+            const oldResult = await client.query(
+                `SELECT * FROM caves
                  WHERE cave_id = $1 AND cave_deleted_at IS NULL
                  FOR UPDATE`,
                 [request.request_cave_id]
             );
-            cave = caveResult.rows[0];
-        }
-        if (!cave) {
-            await client.query('ROLLBACK');
-            return undefined; // cave was deleted after the request was sent
+            oldCave = oldResult.rows[0];
+            if (!oldCave) {
+                await client.query('ROLLBACK');
+                return undefined; // cave was deleted after the request was sent
+            }
         }
 
-        // 2. Move the photos to the cave. Files stay where they are, only the rows move, so each file has ONE owner
-        await client.query(
+        // 2. Change the cave. Passing client keeps these inside this transaction
+        let cave;
+        if (request.request_type === 'ADD') {
+            cave = await createCave({ ...request.request_data, cave_code: caveCode }, client);
+        } else if (request.request_type === 'DELETE') {
+            cave = await softDeleteCave(oldCave.cave_code, client);
+        } else if (Object.keys(request.request_data).length > 0) {
+            cave = await updateCave(oldCave.cave_code, request.request_data, client);
+        } else {
+            cave = oldCave; // photo-only EDIT: nothing to update
+        }
+
+        // 3. Move the photos to the cave. Files stay where they are, only the rows move, so each file has ONE owner
+        const moved = await client.query(
             `WITH moved AS (
                 DELETE FROM change_request_images
                 WHERE request_image_request_id = $1
@@ -186,7 +193,19 @@ export async function approveChangeRequest(id, reviewedBy, caveCode) {
             [id, cave.cave_id, request.request_submitted_by] // credit the contributor, not the admin
         );
 
-        // 3. Mark it approved. ADD also gets linked to the cave it created
+        // 4. Changelog with submitter + approver (FR-06.08, .10). DELETE has no field changes, the action says it all
+        const changes = request.request_type === 'DELETE' ? {} : buildCaveChanges(oldCave, cave);
+        const entry = await createChangelogEntry({
+            caveId: cave.cave_id,
+            requestId: request.request_id,
+            action: request.request_type,
+            changes,
+            imagesAdded: moved.rowCount, // how many photos were just published
+            submittedBy: request.request_submitted_by,
+            approvedBy: reviewedBy
+        }, client);
+
+        // 5. Mark it approved. ADD also gets linked to the cave it created
         const approvedResult = await client.query(
             `UPDATE change_requests
              SET request_status = 'APPROVED',
@@ -199,11 +218,11 @@ export async function approveChangeRequest(id, reviewedBy, caveCode) {
         );
 
         await client.query('COMMIT');
-        return { ...approvedResult.rows[0], cave_code: cave.cave_code };
+        return { ...approvedResult.rows[0], cave_code: cave.cave_code, changelog_id: entry.changelog_id };
     } catch (err) {
-        await client.query('ROLLBACK'); // e.g. cave code already taken: nothing at all is changed
+        await client.query('ROLLBACK'); // e.g. cave code already taken: nothing at all is changed, no changelog either
         throw err;
-    } finally {
+    }  finally {
         client.release();
     }
 }

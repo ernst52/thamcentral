@@ -1,5 +1,6 @@
 // Route → Controller → Service → Model
 import pool from '../config/db.js';
+import { createChangelogEntry, buildCaveChanges } from './changelogModel.js';
 
 // GET 
 /* For testing
@@ -255,6 +256,71 @@ export async function softDeleteCave(code, db = pool) {
         [code]
     );
     return result.rows[0]; // undefined = no such cave, or already deleted
+}
+
+// CHANGELOG-LOGGED ADMIN CHANGES (FR-06.08)
+// Runs work(client) between BEGIN and COMMIT. Any error, or work returning undefined (= "not found"), rolls everything back
+async function inTransaction(work) {
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        const result = await work(client);
+        await client.query(result === undefined ? 'ROLLBACK' : 'COMMIT');
+        return result;
+    } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+    } finally {
+        client.release();
+    }
+}
+
+// Admin edits a cave directly (FR-06.02) + changelog. No request, so no approver: the admin is the submitter
+export async function updateCaveLogged(code, fields, adminId) {
+    return await inTransaction(async (client) => {
+        // Lock the cave and keep its old values, so nobody can change it between this read and the update
+        const oldResult = await client.query(
+            `SELECT * FROM caves
+             WHERE cave_code = $1 AND cave_deleted_at IS NULL
+             FOR UPDATE`,
+            [code]
+        );
+        const oldCave = oldResult.rows[0];
+        if (!oldCave) return undefined; // no such cave, or soft deleted
+
+        const cave = await updateCave(code, fields, client);
+
+        const changes = buildCaveChanges(oldCave, cave);
+        if (Object.keys(changes).length > 0) { // saving the same values again isn't worth a history row
+            await createChangelogEntry({ caveId: cave.cave_id, action: 'EDIT', changes, submittedBy: adminId }, client);
+        }
+        return cave;
+    });
+}
+
+// Admin adds a cave directly (FR-06.01) + changelog. Every filled-in field shows as old: null
+export async function createCaveLogged(cave, adminId) {
+    return await inTransaction(async (client) => {
+        const created = await createCave(cave, client); // a taken cave_code throws 23505 here → rollback, no changelog row
+        await createChangelogEntry({
+            caveId: created.cave_id,
+            action: 'ADD',
+            changes: buildCaveChanges(null, created),
+            submittedBy: adminId
+        }, client);
+        return created;
+    });
+}
+
+// Admin soft-deletes a cave directly (FR-06.03) + changelog. No field changes, the DELETE action says it all
+export async function softDeleteCaveLogged(code, adminId) {
+    return await inTransaction(async (client) => {
+        const cave = await softDeleteCave(code, client);
+        if (!cave) return undefined; // no such cave, or already deleted → rollback, no changelog row
+
+        await createChangelogEntry({ caveId: cave.cave_id, action: 'DELETE', submittedBy: adminId }, client);
+        return cave;
+    });
 }
 
 // CAVE MAP (FR-06.04)

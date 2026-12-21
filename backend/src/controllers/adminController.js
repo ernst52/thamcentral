@@ -135,7 +135,7 @@ export async function conRevokeCodes(req, res, next) {
 // POST CAVE (FR-06.01). req.body is already cleaned by validate(createCaveSchema)
 export async function conCreateCave(req, res, next) {
     try {
-        const cave = await addCave(req.body);
+        const cave = await addCave(req.body, req.user.user_id); // who did it, for the changelog (FR-06.08)
 
         console.log(`Admin ${req.user.user_username} added cave ${cave.cave_code}`);
         res.status(201).json({
@@ -150,7 +150,7 @@ export async function conCreateCave(req, res, next) {
 // PATCH CAVE (FR-06.02). req.body is already cleaned by validate(updateCaveSchema)
 export async function conUpdateCave(req, res, next) {
     try {
-        const cave = await editCave(req.params.code, req.body);
+        const cave = await editCave(req.params.code, req.body, req.user.user_id);
 
         console.log(`Admin ${req.user.user_username} edited cave ${cave.cave_code}: ${Object.keys(req.body).join(', ')}`);
         res.status(200).json({
@@ -165,7 +165,7 @@ export async function conUpdateCave(req, res, next) {
 // DELETE CAVE (FR-06.03). Soft delete: row stays, cave_deleted_at is set
 export async function conDeleteCave(req, res, next) {
     try {
-        const cave = await removeCave(req.params.code);
+        const cave = await removeCave(req.params.code, req.user.user_id);
 
         console.log(`Admin ${req.user.user_username} soft-deleted cave ${cave.cave_code}`);
         res.status(200).json({

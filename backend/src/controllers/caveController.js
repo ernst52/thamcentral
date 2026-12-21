@@ -1,4 +1,4 @@
-import { fetchCaveByParam, fetchCaveDetail, fetchMapCave, fetchCaveImage, fetchProvinces, fetchCaveMapFile } from "../services/caveService.js";
+import { fetchCaveByParam, fetchCaveDetail, fetchMapCave, fetchCaveImage, fetchProvinces, fetchCaveMapFile, fetchCaveChangelog } from "../services/caveService.js";
 
 // GET
 // For testing
@@ -47,6 +47,20 @@ export async function conGetCaveByCode(req, res, next) {
         res.status(200).json({
             success: true,
             data: cave
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// GET /api/cave/:code/changelog: who changed what and when (FR-06.08). CONTRIBUTOR + ADMIN only, checked in the route
+export async function conGetCaveChangelog(req, res, next) {
+    try {
+        const changelog = await fetchCaveChangelog(req.params.code);
+
+        res.status(200).json({
+            success: true,
+            data: changelog // [] if the cave has no history yet
         });
     } catch(err) {
         next(err)

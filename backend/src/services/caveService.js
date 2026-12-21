@@ -1,8 +1,9 @@
 import fs from 'fs/promises';
 import path from 'path';
-import { getCaveByParam, getCaveByCode, getMapCave, getNearbyCaves, getProvinces, createCave, updateCave, softDeleteCave, setCaveMap, getCaveMap, clearCaveMap } from "../models/caveModel.js";
+import { getCaveByParam, getCaveByCode, getMapCave, getNearbyCaves, getProvinces, createCaveLogged, updateCaveLogged, softDeleteCaveLogged, setCaveMap, getCaveMap, clearCaveMap } from "../models/caveModel.js";
 import { createCaveImage, getCaveImageById, deleteCaveImage, getCaveImagesByCaveId } from '../models/caveImageModel.js';
 import { CAVE_IMAGE_DIR, CAVE_MAP_DIR } from '../middleware/upload.js';
+import { getChangelogByCaveId } from '../models/changelogModel.js';
 
 
 // GET 
@@ -54,6 +55,12 @@ export async function fetchCaveDetail(code) {
     return { ...toPublicCave(cave), images, nearby };
 }
 
+// Cave history for contributors and admins (FR-06.08). The route already checked the role
+export async function fetchCaveChangelog(code) {
+    const cave = await fetchCaveByCode(code); // 404 if wrong code or soft deleted, same as the cave page
+    return await getChangelogByCaveId(cave.cave_id);
+}
+
 export async function fetchMapCave(code, name, province, length_min, length_max, depth_min, depth_max, sort, order, search) {
     return await getMapCave(code, name, province, length_min, length_max, depth_min, depth_max, sort, order, search);
 }
@@ -62,11 +69,11 @@ export async function fetchProvinces() {
     return await getProvinces();
 }
 
-// ADMIN CAVE CRUD (FR-06.01-03)
+// ADMIN CAVE CRUD (FR-06.01-03). Every change also writes a changelog entry (FR-06.08), adminId = who did it
 // POST
-export async function addCave(caveData) {
+export async function addCave(caveData, adminId) {
     try {
-        return toPublicCave(await createCave(caveData));
+        return toPublicCave(await createCaveLogged(caveData, adminId));
     } catch (err) {
         if (err.code === '23505') { // Postgres unique_violation on cave_code
             const conflict = new Error(`Cave code ${caveData.cave_code} already exists`);
@@ -78,8 +85,8 @@ export async function addCave(caveData) {
 }
 
 // PATCH
-export async function editCave(code, fields) {
-    const cave = await updateCave(code, fields);
+export async function editCave(code, fields, adminId) {
+    const cave = await updateCaveLogged(code, fields, adminId);
     if (!cave) { // wrong code OR soft deleted, same answer either way
         const err = new Error('Cave not found');
         err.status = 404;
@@ -89,8 +96,8 @@ export async function editCave(code, fields) {
 }
 
 // DELETE (soft)
-export async function removeCave(code) {
-    const cave = await softDeleteCave(code);
+export async function removeCave(code, adminId) {
+    const cave = await softDeleteCaveLogged(code, adminId);
     if (!cave) { // wrong code OR already deleted
         const err = new Error('Cave not found');
         err.status = 404;

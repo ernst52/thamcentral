@@ -134,5 +134,21 @@ CREATE TABLE change_request_images(
 
 CREATE INDEX idx_change_request_images_request_id ON change_request_images(request_image_request_id); -- admin review loads all images of one request (Day 19)
 
+-- CAVE CHANGELOG (what changed, who, when: FR-06.08, .10). Rows are only ever added, never edited
+CREATE TABLE cave_changelog(
+    changelog_id SERIAL PRIMARY KEY,
+    changelog_cave_id INT NOT NULL REFERENCES caves(cave_id) ON DELETE CASCADE, -- caves are soft deleted, so history survives a normal delete
+    changelog_request_id INT UNIQUE REFERENCES change_requests(request_id), -- NULL = admin changed the cave directly. UNIQUE = one entry per request
+    changelog_action VARCHAR(10) NOT NULL CHECK (changelog_action IN ('ADD','EDIT','DELETE')),
+    changelog_changes JSONB NOT NULL DEFAULT '{}', -- {"cave_depth": {"old": 50, "new": 62}}, only the fields that changed
+    changelog_images_added INT NOT NULL DEFAULT 0, -- photos published with the request, so a photo-only edit isn't an empty entry
+    changelog_submitted_by INT NOT NULL REFERENCES users(user_id), -- contributor, or the admin for a direct change
+    changelog_approved_by INT REFERENCES users(user_id), -- admin who approved, NULL for a direct change
+    changelog_created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    CONSTRAINT cave_changelog_approver_check CHECK ( -- came from a request = must have an approver, and the other way round
+        (changelog_request_id IS NULL) = (changelog_approved_by IS NULL)
+    )
+);
 
+CREATE INDEX idx_cave_changelog_cave_id ON cave_changelog(changelog_cave_id); -- cave page loads one cave's history
 

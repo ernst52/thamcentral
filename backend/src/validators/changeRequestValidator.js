@@ -1,15 +1,12 @@
 import Joi from 'joi';
 import { createCaveSchema, updateCaveSchema } from './caveValidator.js';
 
-// Same rules as the admin forms, minus the fields only an admin may set
+// Same rules as the admin forms. Difficulty is allowed: the contributor proposes it, it only applies once an admin approves (BRL-09)
 const addDataSchema = createCaveSchema.keys({
-    cave_code: Joi.forbidden(),       // admin assigns the code at approval
-    cave_difficulty: Joi.forbidden()  // admin only (BRL-09)
+    cave_code: Joi.forbidden() // admin assigns the code at approval
 });
 
-const editDataSchema = updateCaveSchema.keys({ // cave_code is already forbidden there
-    cave_difficulty: Joi.forbidden()
-}).min(0); // {} is allowed: photo-only request, images are uploaded after (FR-06.06)
+const editDataSchema = updateCaveSchema.min(0); // cave_code is already forbidden there. {} is allowed: photo-only request (FR-06.06)
 
 // POST /api/requests (FR-06.05, .07). What's required depends on request_type
 export const changeRequestSchema = Joi.object({
