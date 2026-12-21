@@ -229,6 +229,14 @@ async function loadChangelog() {
     }
 }
 
+// FR-06.12: edit + delete request links, contributors only. Admins edit directly, members can't send requests
+function showContributorActions() {
+    const caveCode = encodeURIComponent(code);
+    document.getElementById('suggest-edit-link').href = `request.html?type=EDIT&code=${caveCode}`;
+    document.getElementById('request-delete-link').href = `request.html?type=DELETE&code=${caveCode}`;
+    document.getElementById('contributor-actions').hidden = false;
+}
+
 // One /me call decides the role-based parts of the page
 // MEMBER → contributor invite (FR-05.16). CONTRIBUTOR / ADMIN → change history (FR-06.08)
 async function showRoleSections() {
@@ -240,7 +248,10 @@ async function showRoleSections() {
 
         if (role === 'MEMBER') {
             document.getElementById('contributor-invite').hidden = false;
-        } else if (role === 'CONTRIBUTOR' || role === 'ADMIN') {
+        } else if (role === 'CONTRIBUTOR') {
+            showContributorActions();
+            loadChangelog();
+        } else if (role === 'ADMIN') {
             loadChangelog();
         }
     } catch (err) {
