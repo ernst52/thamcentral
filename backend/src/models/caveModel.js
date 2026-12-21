@@ -67,8 +67,8 @@ export async function getCaveByParam(code, name, province, length_min, length_ma
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''; // ['a', 'b', 'c'].join(' AND ')   // Output: "a AND b AND c" kidna like this
 
     // PAGINATION
-    const limit = parseInt(pageSize) || 20; // Very important to do these, or else it return nan since it registered as string not number
-    const page = parseInt(currentPage) || 1;
+    const limit = Math.min(Math.max(parseInt(pageSize) || 20, 1), 100); // Very important to do these, or else it return nan since it registered as string not number. Clamped 1-100: negative LIMIT crashes Postgres, huge one dumps the whole DB
+    const page = Math.max(parseInt(currentPage) || 1, 1); // At least page 1, or OFFSET goes negative and Postgres crashes
 
     const countResult = await pool.query(`SELECT COUNT(*) FROM caves ${where}`, values)
     const totalCaves = parseInt(countResult.rows[0].count)
@@ -79,7 +79,7 @@ export async function getCaveByParam(code, name, province, length_min, length_ma
     const entryOffset = (page - 1) * limit // Standard forumla for pagination.  page 1: skip 0, show 1-10 → (1-1) * 10 = 0 page 2: skip 10, show 11-20 → (2-1) * 10 = 10
                                                                    
     const result = await pool.query(`SELECT * FROM caves ${where} ORDER BY ${sortColumn} ${sortDirection} LIMIT ${entryLimit} OFFSET ${entryOffset}`, values);
-    return { caves: result.rows, totalCaves }
+    return { caves: result.rows, totalCaves, limit, page } // limit + page are the clamped ones, so controller doesn't redo the math
 }
 
 export async function getCaveByCode(code) {

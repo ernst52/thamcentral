@@ -21,15 +21,14 @@ import { fetchCaveByParam, fetchCaveDetail, fetchMapCave, fetchCaveImage, fetchP
 export async function conGetCaveByParam(req, res, next) {
     try {
         const { code, name, province, length_min, length_max, depth_min, depth_max, sort, order, pageSize, currentPage } = req.query; // differ from req.params req.params is for URL segments like /api/caves/:i req.query is for ?name=nigga&province=agartha
-        const { caves, totalCaves } = await fetchCaveByParam(code, name, province, length_min, length_max, depth_min, depth_max, sort, order, pageSize, currentPage);
-        
-        const limit = parseInt(pageSize) || 20 // Same here from model
+        const { caves, totalCaves, limit, page } = await fetchCaveByParam(code, name, province, length_min, length_max, depth_min, depth_max, sort, order, pageSize, currentPage);
+        // limit + page come clamped from the model, no need to parseInt again here
         
         console.log("Cave laoded");
         res.status(200).json({
             success: true,
             data: caves,
-            page: currentPage,
+            page: page, // the real page used, not whatever the user typed
             totalCaves: totalCaves,
             totalPages: Math.ceil(totalCaves / limit)
         });

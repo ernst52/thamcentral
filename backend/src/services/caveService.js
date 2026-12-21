@@ -20,8 +20,8 @@ function toPublicCave(cave) {
 }
 
 export async function fetchCaveByParam(code, name, province, length_min, length_max, depth_min, depth_max, sort, order, pageSize, currentPage){
-    const { caves, totalCaves } = await getCaveByParam(code, name, province, length_min, length_max, depth_min, depth_max, sort, order, pageSize, currentPage);
-    return { caves: caves.map(toPublicCave), totalCaves };
+    const { caves, totalCaves, limit, page } = await getCaveByParam(code, name, province, length_min, length_max, depth_min, depth_max, sort, order, pageSize, currentPage);
+    return { caves: caves.map(toPublicCave), totalCaves, limit, page };
 }
 
 export async function fetchCaveByCode(code) {
