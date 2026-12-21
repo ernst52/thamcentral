@@ -1,9 +1,10 @@
 import Joi from 'joi';
-import { createCaveSchema, updateCaveSchema } from './caveValidator.js';
+import { createCaveSchema, updateCaveSchema, THAI_PROVINCES } from './caveValidator.js';
 
 // Same rules as the admin forms. Difficulty is allowed: the contributor proposes it, it only applies once an admin approves (BRL-09)
 const addDataSchema = createCaveSchema.keys({
-    cave_code: Joi.forbidden() // admin assigns the code at approval
+    cave_code: Joi.forbidden(), // admin assigns the code at approval
+    cave_province: Joi.string().valid(...THAI_PROVINCES).required() // FR-06.14: must pick one of the 77, '' and null refused
 });
 
 const editDataSchema = updateCaveSchema.min(0); // cave_code is already forbidden there. {} is allowed: photo-only request (FR-06.06)
