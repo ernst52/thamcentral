@@ -140,6 +140,45 @@ async function loadProvinces() {
 }
 loadProvinces();
 
+// Who is looking at the map? Contributors get request links in the popup (FR-06.13) and, in step 8, "propose new cave"
+let userRole = null;
+
+async function loadUserRole() {
+    try {
+        const res = await fetch('/api/auth/me', { credentials: "include" });
+        if (!res.ok) return; // loadCaves already handles 401/403 redirects, links just stay hidden
+        userRole = (await res.json()).data.user_role;
+        if (userRole === 'CONTRIBUTOR') document.getElementById('propose-btn').hidden = false; // FR-06.14
+    } catch (err) {
+        console.log(err);
+    }
+}
+loadUserRole();
+
+// PROPOSE NEW CAVE (FR-06.14): button → pick mode → click the map → ADD form with coordinates filled in
+const proposeBtn = document.getElementById('propose-btn');
+const proposeHint = document.getElementById('propose-hint');
+let picking = false;
+
+function setPicking(on) {
+    picking = on;
+    proposeBtn.hidden = on;  // button ↔ hint swap
+    proposeHint.hidden = !on;
+    map.getContainer().style.cursor = on ? 'crosshair' : ''; // shows you're choosing a spot, not dragging
+}
+
+proposeBtn.addEventListener('click', () => setPicking(true));
+document.getElementById('propose-cancel').addEventListener('click', () => setPicking(false));
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && picking) setPicking(false);
+});
+
+map.on('click', (e) => {
+    if (!picking) return; // normal map clicks do nothing, as before
+    const { lat, lng } = e.latlng.wrap(); // wrap(): longitude stays in -180..180 even after panning around the world
+    window.location.href =
+        `/pages_html/request.html?type=ADD&lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}`; // 6 decimals ≈ 10 cm, plenty
+});
 
 // Search box: name OR code (FR-02)
 const searchInput = document.getElementById('search-input');
@@ -186,6 +225,67 @@ async function loadCaves() {
   }
 }
 
+// POPUP + TOOLTIP, built from DOM nodes with textContent, never an HTML string.
+// Cave names now come from contributors too (approved ADD), so "<img onerror=...>" in a name must stay plain text
+function sizeText(value) {
+    return parseFloat(value) === 0 || value === null ? 'Unknown' : `${value}m`;
+}
+
+function addLine(parent, text) {
+    parent.append(text, document.createElement('br')); // append() with a string makes a text node, not HTML
+}
+
+function buildTooltip(cave) {
+    const box = document.createElement('div');
+    const title = document.createElement('b');
+    title.textContent = `${cave.cave_code} ${cave.cave_name}`;
+    box.append(title, document.createElement('br'));
+    addLine(box, `Length: ${sizeText(cave.cave_length)}`);
+    addLine(box, `Depth: ${sizeText(cave.cave_depth)}`);
+    return box;
+}
+
+// FR-06.13: same two links as the cave page, contributors only
+function buildRequestLinks(cave) {
+    const box = document.createElement('div');
+    const caveCode = encodeURIComponent(cave.cave_code);
+
+    const edit = document.createElement('a');
+    edit.href = `/pages_html/request.html?type=EDIT&code=${caveCode}`;
+    edit.textContent = 'Suggest an edit';
+
+    const del = document.createElement('a');
+    del.href = `/pages_html/request.html?type=DELETE&code=${caveCode}`;
+    del.textContent = 'Request deletion';
+
+    box.append(edit, ' | ', del);
+    return box;
+}
+
+function buildPopup(cave) {
+    const box = document.createElement('div');
+
+    const link = document.createElement('a');
+    link.href = `/pages_html/cavepage.html?code=${encodeURIComponent(cave.cave_code)}`;
+    const title = document.createElement('b');
+    title.textContent = `${cave.cave_code} ${cave.cave_name}`;
+    link.appendChild(title);
+    box.append(link, document.createElement('br'));
+
+    const isWarning = cave.cave_land_status !== 'OPEN';
+    addLine(box, [cave.cave_locality, cave.cave_province].filter(Boolean).join(', ') || 'Location not recorded');
+    addLine(box, `${isWarning ? '⚠️ ' : ''}Land status: ${LAND_STATUS_TEXT[cave.cave_land_status] || 'Unknown'}`);
+    addLine(box, `Exploration status: ${cave.cave_exploration_status ?? 'Unknown'}`);
+    addLine(box, `Perspect: ${cave.cave_perspect ?? 'Unknown'}`);
+    addLine(box, `Difficulty: ${cave.cave_difficulty ?? 'Not recorded'}`);
+    addLine(box, `Length: ${sizeText(cave.cave_length)}`);
+    addLine(box, `Depth: ${sizeText(cave.cave_depth)}`);
+    box.append(`Coordinates: ${cave.cave_latitude}, ${cave.cave_longitude}`);
+
+    if (userRole === 'CONTRIBUTOR') box.appendChild(buildRequestLinks(cave));
+    return box;
+}
+
 // Load markers
 let markers = []; // Keep track of markers, so when the loadCaves got called again, it'll knew the previous loaded markers setting and know who to delete
 
@@ -197,29 +297,9 @@ function loadMarkers(caves) {
   // Load markers
   for (const cave of caves) {
     // Marker
-    const isWarning = cave.cave_land_status !== 'OPEN';
     const marker = L.marker([cave.cave_latitude, cave.cave_longitude])
-      .bindTooltip(
-        `
-            <b>${cave.cave_code} ${cave.cave_name}</b><br>
-            Length: ${parseFloat(cave.cave_length) === 0 || cave.cave_length === null ? "Unknown" : cave.cave_length + "m"}<br>
-            Depth: ${parseFloat(cave.cave_depth) === 0 || cave.cave_depth === null ? "Unknown" : cave.cave_depth + "m"}<br>
-            `,
-        { permanent: false, sticky: false },
-      ) // Make tooltip disappears when click marker
-      .bindPopup(
-        `
-        <a href="/pages_html/cavepage.html?code=${cave.cave_code}"> <b>${cave.cave_code} ${cave.cave_name} </b></a><br>
-        ${cave.cave_locality}, ${cave.cave_province}<br>
-        ${isWarning ? '⚠️ ' : ''}Land status: ${LAND_STATUS_TEXT[cave.cave_land_status] || 'Unknown'}<br>
-        Exploration status: ${cave.cave_exploration_status}<br>
-        Perspect: ${cave.cave_perspect === null ? "Unknown" : cave.cave_perspect}<br>
-        Difficulty: ${cave.cave_difficulty ?? "Not recorded"}<br>
-        Length: ${parseFloat(cave.cave_length) === 0 || cave.cave_length === null ? "Unknown" : cave.cave_length + "m"}<br>
-        Depth: ${parseFloat(cave.cave_depth) === 0 || cave.cave_depth === null ? "Unknown" : cave.cave_depth + "m"}<br>
-        Coordinates: ${cave.cave_latitude}, ${cave.cave_longitude}
-    `,
-      )
+      .bindTooltip(() => buildTooltip(cave), { permanent: false, sticky: false }) // function = built only when shown
+      .bindPopup(() => buildPopup(cave))
       .addTo(map);
 
     markers.push(marker);
