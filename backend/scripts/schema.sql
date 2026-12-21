@@ -1,3 +1,15 @@
+-- USERS
+CREATE TABLE users(
+    user_id SERIAL PRIMARY KEY,
+    user_username VARCHAR(50) UNIQUE NOT NULL, -- login name
+    user_display_name VARCHAR(100), -- shown on profile / trips
+    user_password_hash VARCHAR(255), -- NULL until activated with invite code
+    user_role VARCHAR(15) NOT NULL DEFAULT 'MEMBER' CHECK (user_role IN ('MEMBER','CONTRIBUTOR','ADMIN')),
+    user_status VARCHAR(15) NOT NULL DEFAULT 'PENDING' CHECK (user_status IN ('PENDING','ACTIVE','SUSPENDED','REVOKED')),
+    user_created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- CAVES
 CREATE TABLE caves(
     cave_id SERIAL PRIMARY KEY,
     cave_code VARCHAR(10) UNIQUE, -- MC0001
@@ -7,10 +19,10 @@ CREATE TABLE caves(
     cave_locality VARCHAR(50), -- Taiga Village
     cave_province VARCHAR(50), -- Lorenzstadt
     cave_synonym TEXT[], -- Creeper's cave or null
-    cave_latitude DECIMAL(10,8), -- 12.12345678 will be taken from <coordinates>XX.XXXXXXXX,XX.XXXXXXXX,0</coordinates> in <placemark>
-    cave_longitude DECIMAL(10,8), -- 12.12345678 will be taken from <coordinates>XX.XXXXXXXX,XX.XXXXXXXX,0</coordinates> in <placemark>
-    cave_depth DECIMAL(6,2), -- 100.0m
-    cave_length DECIMAL(7,2), -- 1000.00m
+    cave_latitude DECIMAL(12,8), -- 12.12345678 will be taken from <coordinates>XX.XXXXXXXX,XX.XXXXXXXX,0</coordinates> in <placemark>
+    cave_longitude DECIMAL(12,8), -- 12.12345678 will be taken from <coordinates>XX.XXXXXXXX,XX.XXXXXXXX,0</coordinates> in <placemark>
+    cave_depth DECIMAL(10,4), -- 100.0m
+    cave_length DECIMAL(10,4), -- 1000.00m
     cave_perspect VARCHAR(10) CHECK (cave_perspect IN ('UNKNOWN','NONE','LIMITED','BIG','GOOD')), -- UNKNOWN, NONE, LIMITED, BIG, GOOD
     cave_airflow VARCHAR(255), -- Smells like chicken or null
     cave_history TEXT, -- Steve got killed by creeper or null
@@ -47,17 +59,6 @@ CREATE TRIGGER trigger_update_cave_updated_at
 BEFORE UPDATE ON caves
 FOR EACH ROW
 EXECUTE FUNCTION update_updated_at();
-
--- USERS
-CREATE TABLE users(
-    user_id SERIAL PRIMARY KEY,
-    user_username VARCHAR(50) UNIQUE NOT NULL, -- login name
-    user_display_name VARCHAR(100), -- shown on profile / trips
-    user_password_hash VARCHAR(255), -- NULL until activated with invite code
-    user_role VARCHAR(15) NOT NULL DEFAULT 'MEMBER' CHECK (user_role IN ('MEMBER','CONTRIBUTOR','ADMIN')),
-    user_status VARCHAR(15) NOT NULL DEFAULT 'PENDING' CHECK (user_status IN ('PENDING','ACTIVE','SUSPENDED','REVOKED')),
-    user_created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
 
 -- INVITE CODES
 CREATE TABLE invite_codes(
