@@ -121,6 +121,54 @@ function showNearby(nearby) {
     }
 }
 
+// One value inside a changelog entry. Same "Not recorded" rule as the rest of the page
+function changeValue(value) {
+    if (value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0)) return EMPTY;
+    return Array.isArray(value) ? value.join(', ') : String(value);
+}
+
+// Change history (FR-06.08, .10): when, what, who sent it, who approved it. textContent only, the values are user input
+function showChangelog(entries) {
+    const list = document.getElementById('cave-changelog');
+    if (entries.length === 0) {
+        const li = document.createElement('li');
+        li.textContent = 'No changes recorded yet.';
+        list.appendChild(li);
+        return;
+    }
+
+    for (const entry of entries) {
+        const li = document.createElement('li');
+        const when = new Date(entry.changelog_created_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+        const who = entry.approved_by
+            ? `by ${entry.submitted_by}, approved by ${entry.approved_by}`
+            : `by admin ${entry.submitted_by} (direct change)`; // no approver = admin changed it without a request
+        li.textContent = `${when}, ${entry.changelog_action} ${who}`;
+
+        // One line per changed field, plus photos / delete notes
+        const details = document.createElement('ul');
+        for (const [field, change] of Object.entries(entry.changelog_changes)) {
+            const item = document.createElement('li');
+            const label = field.replace(/^cave_/, '').replaceAll('_', ' '); // cave_land_status → land status
+            item.textContent = `${label}: ${changeValue(change.old)} → ${changeValue(change.new)}`;
+            details.appendChild(item);
+        }
+        if (entry.changelog_images_added > 0) {
+            const item = document.createElement('li');
+            item.textContent = `${entry.changelog_images_added} photo(s) added`;
+            details.appendChild(item);
+        }
+        if (entry.changelog_action === 'DELETE') {
+            const item = document.createElement('li');
+            item.textContent = 'Cave removed from the list';
+            details.appendChild(item);
+        }
+
+        li.appendChild(details);
+        list.appendChild(li);
+    }
+}
+
 function showCave(cave) {
     document.getElementById('cave-title').textContent = `${cave.cave_code} - ${cave.cave_name}`;
     document.getElementById('cave-synonyms').textContent =
@@ -167,15 +215,33 @@ async function loadCave() {
     }
 }
 
-// FR-05.16: only plain MEMBERs see the invite. CONTRIBUTOR and ADMIN can already suggest edits
-async function showInviteIfMember() {
+// Only called for CONTRIBUTOR + ADMIN. The API checks the role too, this just avoids a pointless 403
+async function loadChangelog() {
     try {
-        const res = await fetch('/api/auth/me');
-        if (!res.ok) return; // loadCave already handles 401/403 redirects, message just stays hidden
+        const res = await fetch(`/api/cave/${encodeURIComponent(code)}/changelog`);
+        if (!res.ok) return; // 404 cave / 403 role: section just stays hidden
         const data = await res.json();
 
-        if (data.data.user_role === 'MEMBER') {
+        showChangelog(data.data);
+        document.getElementById('changelog-section').hidden = false;
+    } catch (err) {
+        console.error(err);
+    }
+}
+
+// One /me call decides the role-based parts of the page
+// MEMBER → contributor invite (FR-05.16). CONTRIBUTOR / ADMIN → change history (FR-06.08)
+async function showRoleSections() {
+    try {
+        const res = await fetch('/api/auth/me');
+        if (!res.ok) return; // loadCave already handles 401/403 redirects, everything just stays hidden
+        const data = await res.json();
+        const role = data.data.user_role;
+
+        if (role === 'MEMBER') {
             document.getElementById('contributor-invite').hidden = false;
+        } else if (role === 'CONTRIBUTOR' || role === 'ADMIN') {
+            loadChangelog();
         }
     } catch (err) {
         console.error(err);
@@ -183,4 +249,4 @@ async function showInviteIfMember() {
 }
 
 loadCave();
-showInviteIfMember();
+showRoleSections();
