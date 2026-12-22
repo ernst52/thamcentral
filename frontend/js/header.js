@@ -1,4 +1,4 @@
-// Login link, or name + profile + logout, inside the page's existing nav (Day 24).
+// Login link, or name + profile + logout, inside the page's existing nav.
 // Bare skeleton, the frontend buddy styles it. Built with textContent only (no XSS from display names).
 // Goes INSIDE the page's <header>/<nav>, not a second one: page CSS styles every <header>, and map.css pins #map at the nav height
 const userBox = document.createElement('div');

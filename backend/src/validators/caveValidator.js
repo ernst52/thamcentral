@@ -6,7 +6,7 @@ const PERSPECT = ['UNKNOWN', 'NONE', 'LIMITED', 'BIG', 'GOOD'];
 const LAND_STATUS = ['OPEN', 'RESTRICTED', 'PERMIT_REQUIRED', 'CLOSED', 'UNKNOWN'];
 const DIFFICULTY = ['BEGINNER', 'INTERMEDIATE', 'HARD'];
 
-// All 77 provinces (official English names). Existing KML data matches these exactly (checked Day 21)
+// All 77 provinces (official English names). Existing KML data matches these exactly 
 // Same list is copied in frontend/js/provinces.js for the dropdown: change both if it ever changes
 export const THAI_PROVINCES = [
     'Amnat Charoen', 'Ang Thong', 'Bangkok', 'Bueng Kan', 'Buriram', 'Chachoengsao', 'Chai Nat',

@@ -4,7 +4,7 @@ import { createCave, updateCave, softDeleteCave } from './caveModel.js';
 import { createChangelogEntry, buildCaveChanges } from './changelogModel.js';
 
 // POST
-// Saves a contributor's proposal (FR-06.05, .07). The caves table is NOT touched here, only on approval (Day 19)
+// Saves a contributor's proposal (FR-06.05, .07). The caves table is NOT touched here, only on approval 
 // Status isn't a parameter: every new request starts as PENDING from the column default
 export async function createChangeRequest(type, caveId, data, reason, submittedBy) {
     const result = await pool.query(

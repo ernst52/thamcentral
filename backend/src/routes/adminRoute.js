@@ -31,7 +31,7 @@ router.patch('/users/:id/status', conUpdateStatus);
 router.patch('/users/:id/role', conUpdateRole);
 router.patch('/users/:id/codes/revoke', conRevokeCodes); // FR-05.18
 router.patch('/caves/:code', validate(updateCaveSchema), conUpdateCave); // FR-06.02: partial update, code can't change
-router.patch('/caves/:code/thumbnail', conSetCaveThumbnail); // Day 25: { image_id } of this cave's photo, or null = auto (oldest photo)
+router.patch('/caves/:code/thumbnail', conSetCaveThumbnail); // { image_id } of this cave's photo, or null = auto (oldest photo)
 router.patch('/requests/:id/reject', checkRequestId, validate(rejectRequestSchema), conRejectRequest); // FR-06.11: reason required, cave not touched
 router.patch('/requests/:id/approve', checkRequestId, validate(approveRequestSchema), conApproveRequest); // FR-06.10: cave_code in the body only for ADD
 

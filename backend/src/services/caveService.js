@@ -1,6 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
-import { getCaveByParam, getCaveByCode, getMapCave, getNearbyCaves, getProvinces, createCaveLogged, updateCaveLogged, softDeleteCaveLogged, setCaveMap, getCaveMap, clearCaveMap, getTopCaves, getBeginnerCaves, getRecentlyAddedCaves, setCaveThumbnail } from "../models/caveModel.js";
+import { getCaveByParam, getCaveByCode, getMapCave, getNearbyCaves, getProvinces, createCaveLogged, updateCaveLogged, softDeleteCaveLogged, setCaveMap, getCaveMap, clearCaveMap, getTopCaves, getBeginnerCaves, getRecentlyAddedCaves, setCaveThumbnail, getCaveSuggestions } from "../models/caveModel.js";
 import { createCaveImage, getCaveImageById, deleteCaveImage, getCaveImagesByCaveId } from '../models/caveImageModel.js';
 import { CAVE_IMAGE_DIR, CAVE_MAP_DIR } from '../middleware/upload.js';
 import { getChangelogByCaveId } from '../models/changelogModel.js';
@@ -70,6 +70,20 @@ export async function fetchMapCave(code, name, province, length_min, length_max,
 
 export async function fetchProvinces() {
     return await getProvinces();
+}
+
+// Search box suggestions. Called on every keystroke (debounced by the frontend), so keep it cheap
+const SUGGEST_LIMIT = 8;
+const SUGGEST_MIN_LENGTH = 2; // 1 letter matches thousands of caves, not useful
+const SUGGEST_MAX_LENGTH = 50; // longest cave_name is VARCHAR(50), anything longer can't match
+
+export async function fetchCaveSuggestions(q) {
+    const text = typeof q === 'string' ? q.trim() : ''; // ?q=a&q=b gives an array, treat it as empty
+    if (text.length < SUGGEST_MIN_LENGTH) return []; // empty list, not an error: the user is still typing
+
+    // % and _ are wildcards in ILIKE. Escape them (and \ itself) so "50%" searches for "50%", not "50 anything"
+    const escaped = text.slice(0, SUGGEST_MAX_LENGTH).replace(/[\\%_]/g, '\\$&');
+    return await getCaveSuggestions(escaped, SUGGEST_LIMIT);
 }
 
 // Homepage lists (F-04). Longest/deepest are automatic by measurement (user chose: no admin picking)

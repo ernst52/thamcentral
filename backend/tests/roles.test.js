@@ -26,7 +26,7 @@ const FORBIDDEN = [
     ['CONTRIBUTOR', 'get', '/api/admin/requests', 'contributors cannot review requests'],
     ['CONTRIBUTOR', 'patch', '/api/admin/requests/1/approve', 'contributors cannot approve'],
     ['CONTRIBUTOR', 'delete', '/api/admin/caves/TT0001', 'contributors cannot delete directly'],
-    ['ADMIN', 'post', '/api/requests', 'Day 17: admin edits directly, no proposals'],
+    ['ADMIN', 'post', '/api/requests', 'admin edits directly, no proposals'],
 ];
 
 for (const [role, method, path, why] of FORBIDDEN) {

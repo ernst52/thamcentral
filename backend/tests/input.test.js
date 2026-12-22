@@ -47,7 +47,7 @@ test('SQL injection text in map search is harmless', async () => {
     assert.equal(res.status, 200); // not 500 = query didn't break
 });
 
-// NFR-07: private filename of the survey map never leaves the server (Day 16)
+// NFR-07: private filename of the survey map never leaves the server 
 test('cave responses never include cave_map_filename', async () => {
     const list = await request(app).get('/api/cave').query({ pageSize: 50 }).set('Cookie', cookies.MEMBER);
     const one = await request(app).get('/api/cave/TT0001').set('Cookie', cookies.MEMBER);

@@ -184,6 +184,32 @@ export async function getRecentlyAddedCaves(limit) {
     return result.rows; // newest first, [] if nothing has been added since the import
 }
 
+// Search box suggestions. Matches name OR code, best matches first:
+// 0 = code typed exactly (e.g. "TT0001"), 1 = name/code STARTS with it, 2 = contains it anywhere
+// Same thumbnail rule as getMapCave: admin's pick, else oldest photo, else NULL
+export async function getCaveSuggestions(q, limit) {
+    const result = await pool.query(
+        `SELECT cave_code, cave_name, cave_length, cave_depth, cave_province,
+                COALESCE(
+                    cave_thumbnail_image_id,
+                    (SELECT MIN(i.image_id) FROM cave_images i WHERE i.image_cave_id = caves.cave_id)
+                ) AS thumbnail_image_id
+         FROM caves
+         WHERE cave_deleted_at IS NULL
+           AND (cave_name ILIKE $1 OR cave_code ILIKE $1)
+         ORDER BY
+             CASE
+                 WHEN cave_code ILIKE $2 THEN 0
+                 WHEN cave_name ILIKE $3 OR cave_code ILIKE $3 THEN 1
+                 ELSE 2
+             END,
+             cave_name ASC, cave_code ASC
+         LIMIT $4`,
+        [`%${q}%`, q, `${q}%`, limit]
+    );
+    return result.rows; // [] if nothing matches
+}
+
 export async function getMapCave(code, name, province, length_min, length_max, depth_min, depth_max, sort, order, search) {
     // We do this since if user only filters by name and not province query will breaks because province is undefined
     const conditions = ['cave_deleted_at IS NULL']; // soft-deleted caves never show up (FR-06.03)
@@ -246,7 +272,7 @@ export async function getMapCave(code, name, province, length_min, length_max, d
     // QUERY
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''; // ['a', 'b', 'c'].join(' AND ')   // Output: "a AND b AND c" kidna like this
 
-    // thumbnail_image_id: admin's pick, else the cave's oldest photo (lowest id), else NULL → frontend default image (Day 25)
+    // thumbnail_image_id: admin's pick, else the cave's oldest photo (lowest id), else NULL → frontend default image 
     // Sent instead of the raw column, so the frontend never has to guess the fallback
     const result = await pool.query(
         `SELECT cave_code, cave_name, cave_exploration_status, cave_tags, 

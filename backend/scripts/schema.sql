@@ -96,17 +96,17 @@ CREATE TABLE cave_images(
     image_filename VARCHAR(100) UNIQUE NOT NULL, -- random name on disk, never the user's original name
     image_mime VARCHAR(30) NOT NULL CHECK (image_mime IN ('image/jpeg','image/png','image/webp')),
     image_size INT NOT NULL, -- bytes
-    image_uploaded_by INT REFERENCES users(user_id), -- admin now, contributor via change request later (Day 18)
+    image_uploaded_by INT REFERENCES users(user_id), -- admin now, contributor via change request later 
     image_created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
-CREATE INDEX idx_cave_images_cave_id ON cave_images(image_cave_id); -- cave page loads all images of one cave (Day 12)
--- Admin-picked cover photo for the cave (Day 25). NULL = queries fall back to the cave's oldest photo, then the frontend default
+CREATE INDEX idx_cave_images_cave_id ON cave_images(image_cave_id); -- cave page loads all images of one cave 
+-- Admin-picked cover photo for the cave. NULL = queries fall back to the cave's oldest photo, then the frontend default
 -- Added here, not in CREATE TABLE caves: cave_images doesn't exist yet up there, and it references caves itself
 -- ON DELETE SET NULL: deleting that photo just drops the cover, never the cave
 ALTER TABLE caves
     ADD COLUMN cave_thumbnail_image_id INT REFERENCES cave_images(image_id) ON DELETE SET NULL;
-    
+
 -- CHANGE REQUESTS (contributor proposes, admin approves or rejects: FR-06.05, .07)
 CREATE TABLE change_requests(
     request_id SERIAL PRIMARY KEY,
@@ -116,7 +116,7 @@ CREATE TABLE change_requests(
     request_reason TEXT, -- required for DELETE, optional for the others
     request_status VARCHAR(10) NOT NULL DEFAULT 'PENDING' CHECK (request_status IN ('PENDING','APPROVED','REJECTED')),
     request_submitted_by INT NOT NULL REFERENCES users(user_id), -- the contributor
-    request_reviewed_by INT REFERENCES users(user_id), -- admin who approved/rejected (Day 19)
+    request_reviewed_by INT REFERENCES users(user_id), -- admin who approved/rejected 
     request_reviewed_at TIMESTAMP WITH TIME ZONE, -- NULL = not reviewed yet
     request_review_note TEXT, -- why it was rejected, required when rejecting (FR-06.11)
     request_created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
@@ -128,7 +128,7 @@ CREATE TABLE change_requests(
 );
 
 -- CHANGE REQUEST IMAGES (photos attached to a proposal: FR-06.06)
--- Files share backend/uploads/caves with cave_images, so approval (Day 19) only adds a cave_images row, no file moving
+-- Files share backend/uploads/caves with cave_images, so approval only adds a cave_images row, no file moving
 CREATE TABLE change_request_images(
     request_image_id SERIAL PRIMARY KEY,
     request_image_request_id INT NOT NULL REFERENCES change_requests(request_id) ON DELETE CASCADE,
@@ -138,7 +138,7 @@ CREATE TABLE change_request_images(
     request_image_created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
-CREATE INDEX idx_change_request_images_request_id ON change_request_images(request_image_request_id); -- admin review loads all images of one request (Day 19)
+CREATE INDEX idx_change_request_images_request_id ON change_request_images(request_image_request_id); -- admin review loads all images of one request 
 
 -- CAVE CHANGELOG (what changed, who, when: FR-06.08, .10). Rows are only ever added, never edited
 CREATE TABLE cave_changelog(

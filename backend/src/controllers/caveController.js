@@ -1,4 +1,4 @@
-import { fetchCaveByParam, fetchCaveDetail, fetchMapCave, fetchCaveImage, fetchProvinces, fetchCaveMapFile, fetchCaveChangelog, fetchHomepage } from "../services/caveService.js";
+import { fetchCaveByParam, fetchCaveDetail, fetchMapCave, fetchCaveImage, fetchProvinces, fetchCaveMapFile, fetchCaveChangelog, fetchHomepage, fetchCaveSuggestions } from "../services/caveService.js";
 
 // GET
 // For testing
@@ -88,6 +88,20 @@ export async function conGetProvinces(req, res, next) {
         res.status(200).json({
             success: true,
             data: provinces
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// GET /api/cave/suggest?q=dun: up to 8 caves for the search box dropdown. Short or missing q gives []
+export async function conGetCaveSuggestions(req, res, next) {
+    try {
+        const suggestions = await fetchCaveSuggestions(req.query.q);
+
+        res.status(200).json({
+            success: true,
+            data: suggestions
         });
     } catch(err) {
         next(err)
