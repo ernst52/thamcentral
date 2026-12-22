@@ -1,6 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
-import { getCaveByParam, getCaveByCode, getMapCave, getNearbyCaves, getProvinces, createCaveLogged, updateCaveLogged, softDeleteCaveLogged, setCaveMap, getCaveMap, clearCaveMap, getTopCaves, getBeginnerCaves, getRecentlyAddedCaves } from "../models/caveModel.js";
+import { getCaveByParam, getCaveByCode, getMapCave, getNearbyCaves, getProvinces, createCaveLogged, updateCaveLogged, softDeleteCaveLogged, setCaveMap, getCaveMap, clearCaveMap, getTopCaves, getBeginnerCaves, getRecentlyAddedCaves, setCaveThumbnail } from "../models/caveModel.js";
 import { createCaveImage, getCaveImageById, deleteCaveImage, getCaveImagesByCaveId } from '../models/caveImageModel.js';
 import { CAVE_IMAGE_DIR, CAVE_MAP_DIR } from '../middleware/upload.js';
 import { getChangelogByCaveId } from '../models/changelogModel.js';
@@ -52,7 +52,10 @@ export async function fetchCaveDetail(code) {
             : []
     ]);
 
-    return { ...toPublicCave(cave), images, nearby };
+    // Same rule as the map: admin's pick, else oldest photo (images are sorted by image_id ASC), else null → frontend default
+    const thumbnail_image_id = cave.cave_thumbnail_image_id ?? images[0]?.image_id ?? null;
+
+    return { ...toPublicCave(cave), thumbnail_image_id, images, nearby };
 }
 
 // Cave history for contributors and admins (FR-06.08). The route already checked the role
@@ -237,4 +240,24 @@ export async function removeMap(code) {
     }
 
     return { cave_code: cleared.cave_code }; // no filename out
+}
+
+// CAVE THUMBNAIL 
+// PATCH: imageId = one of this cave's photos, or null to go back to the automatic "oldest photo"
+export async function setThumbnail(code, imageId) {
+    if (imageId !== null && !(Number.isInteger(imageId) && imageId > 0)) { // missing (undefined), "12", 1.5, -1 all fail
+        const err = new Error('image_id must be a positive integer, or null to clear');
+        err.status = 400;
+        throw err;
+    }
+
+    await fetchCaveByCode(code); // 404 first, so the null below can only mean "wrong photo"
+
+    const saved = await setCaveThumbnail(code, imageId);
+    if (!saved) {
+        const err = new Error('Image not found for this cave');
+        err.status = 400;
+        throw err;
+    }
+    return saved; // { cave_code, cave_thumbnail_image_id }
 }

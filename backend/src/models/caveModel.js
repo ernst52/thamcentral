@@ -246,10 +246,16 @@ export async function getMapCave(code, name, province, length_min, length_max, d
     // QUERY
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''; // ['a', 'b', 'c'].join(' AND ')   // Output: "a AND b AND c" kidna like this
 
+    // thumbnail_image_id: admin's pick, else the cave's oldest photo (lowest id), else NULL → frontend default image (Day 25)
+    // Sent instead of the raw column, so the frontend never has to guess the fallback
     const result = await pool.query(
         `SELECT cave_code, cave_name, cave_exploration_status, cave_tags, 
             cave_locality, cave_province, cave_latitude, cave_longitude, 
-            cave_depth, cave_length, cave_perspect, cave_land_status, cave_difficulty
+            cave_depth, cave_length, cave_perspect, cave_land_status, cave_difficulty,
+            COALESCE(
+                cave_thumbnail_image_id,
+                (SELECT MIN(i.image_id) FROM cave_images i WHERE i.image_cave_id = caves.cave_id)
+            ) AS thumbnail_image_id
          FROM caves ${where} ORDER BY ${sortColumn} ${sortDirection}`,
       values
     );
@@ -441,4 +447,26 @@ export async function clearCaveMap(code) {
         [code]
     );
     return result.rows[0]; // undefined = no cave, soft deleted, or nothing to remove → 404
+}
+
+// CAVE THUMBNAIL 
+// Admin picks the cover photo. imageId null = clear it, queries then fall back to the oldest photo
+// EXISTS makes sure the photo belongs to THIS cave; the FK alone would accept any cave's photo
+export async function setCaveThumbnail(code, imageId) {
+    const result = await pool.query(
+        `UPDATE caves c
+         SET cave_thumbnail_image_id = $2::int
+         WHERE c.cave_code = $1
+           AND c.cave_deleted_at IS NULL
+           AND (
+               $2::int IS NULL
+               OR EXISTS (
+                   SELECT 1 FROM cave_images i
+                   WHERE i.image_id = $2::int AND i.image_cave_id = c.cave_id
+               )
+           )
+         RETURNING c.cave_code, c.cave_thumbnail_image_id`,
+        [code, imageId]
+    );
+    return result.rows[0]; // undefined = no such cave / soft deleted, OR the photo isn't this cave's
 }

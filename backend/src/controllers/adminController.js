@@ -1,5 +1,5 @@
 import { createInvite, listUsers, changeUserStatus, changeUserRole, issueResetCode, revokeUserCodes } from '../services/adminService.js';
-import { addCaveImage, removeCaveImage, addCave, editCave, removeCave, uploadMap, removeMap } from '../services/caveService.js';
+import { addCaveImage, removeCaveImage, addCave, editCave, removeCave, uploadMap, removeMap, setThumbnail } from '../services/caveService.js';
 
 // POST
 export async function conCreateInvite(req, res, next) {
@@ -238,6 +238,22 @@ export async function conDeleteCaveMap(req, res, next) {
         res.status(200).json({
             success: true,
             data: result // { cave_code }
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// PATCH /api/admin/caves/:code/thumbnail  body { image_id: 12 } or { image_id: null } 
+export async function conSetCaveThumbnail(req, res, next) {
+    try {
+        const imageId = req.body?.image_id; // ?. : no JSON body at all → undefined → service says 400, no crash
+        const result = await setThumbnail(req.params.code, imageId);
+
+        console.log(`Admin ${req.user.user_username} set thumbnail of cave ${result.cave_code} to ${result.cave_thumbnail_image_id ?? 'auto'}`);
+        res.status(200).json({
+            success: true,
+            data: result // { cave_code, cave_thumbnail_image_id }
         });
     } catch(err) {
         next(err)

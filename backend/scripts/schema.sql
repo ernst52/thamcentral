@@ -101,7 +101,12 @@ CREATE TABLE cave_images(
 );
 
 CREATE INDEX idx_cave_images_cave_id ON cave_images(image_cave_id); -- cave page loads all images of one cave (Day 12)
-
+-- Admin-picked cover photo for the cave (Day 25). NULL = queries fall back to the cave's oldest photo, then the frontend default
+-- Added here, not in CREATE TABLE caves: cave_images doesn't exist yet up there, and it references caves itself
+-- ON DELETE SET NULL: deleting that photo just drops the cover, never the cave
+ALTER TABLE caves
+    ADD COLUMN cave_thumbnail_image_id INT REFERENCES cave_images(image_id) ON DELETE SET NULL;
+    
 -- CHANGE REQUESTS (contributor proposes, admin approves or rejects: FR-06.05, .07)
 CREATE TABLE change_requests(
     request_id SERIAL PRIMARY KEY,
