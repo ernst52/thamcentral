@@ -9,6 +9,8 @@ CREATE TABLE users(
     user_bio TEXT, -- short "about me" on the profile, length limited in the validator
     user_is_public BOOLEAN NOT NULL DEFAULT TRUE, -- FALSE = other members only see display name + avatar, admin sees all
     user_contacts JSONB NOT NULL DEFAULT '[]', -- [{"type":"LINE","value":"steve99"}], the user picks what to share
+    user_avatar_filename VARCHAR(64), -- random name on disk, never sent to clients. NULL = no avatar, frontend shows a default
+    user_avatar_mime VARCHAR(50), -- image/jpeg, image/png, image/webp
     user_created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 

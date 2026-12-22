@@ -71,3 +71,20 @@ export const uploadCaveMap = multer({
     fileFilter: mapFileFilter,
     limits: { fileSize: CAVE_MAP_MAX_MB * 1024 * 1024, files: 1 }
 }).single('map'); // form-data field name must be "map"
+
+// AVATARS: one per user, small limit because they're only shown small
+export const AVATAR_DIR = path.join(__dirname, '../../uploads/avatars');
+fs.mkdirSync(AVATAR_DIR, { recursive: true });
+
+const avatarStorage = multer.diskStorage({
+    destination: AVATAR_DIR,
+    filename: (req, file, cb) => {
+        cb(null, crypto.randomBytes(16).toString('hex') + ALLOWED[file.mimetype]);
+    }
+});
+
+export const uploadAvatar = multer({
+    storage: avatarStorage,
+    fileFilter, // same rule as cave images: JPEG, PNG or WEBP
+    limits: { fileSize: 2 * 1024 * 1024, files: 1 } // 2 MB
+}).single('avatar'); // form-data field name must be "avatar"

@@ -32,7 +32,7 @@ export async function getAllUsers() {
 // Full profile for the owner's own page. Separate from getUserById, which runs on every request and should stay small
 export async function getUserProfile(id) {
     const result = await pool.query(
-        `SELECT user_id, user_username, user_display_name, user_role, user_bio, user_is_public, user_contacts, user_created_at
+        `SELECT user_id, user_username, user_display_name, user_role, user_bio, user_is_public, user_contacts, user_created_at, user_avatar_filename IS NOT NULL AS has_avatar
          FROM users WHERE user_id = $1`,
         [id]
     );
@@ -251,8 +251,41 @@ export async function updateUserProfile(id, fields) {
         `UPDATE users
          SET ${setClause.join(', ')}
          WHERE user_id = $${values.length}
-         RETURNING user_id, user_username, user_display_name, user_role, user_bio, user_is_public, user_contacts, user_created_at`,
+         RETURNING user_id, user_username, user_display_name, user_role, user_bio, user_is_public, user_contacts, user_created_at, user_avatar_filename IS NOT NULL AS has_avatar`,
         values
     );
     return result.rows[0]; // undefined if user not found
+}
+
+// AVATAR
+// Sets, replaces or clears (filename + mime = null) a user's avatar, and hands back the OLD filename so the service can delete the old file
+// Same trick as setCaveMap: FOR UPDATE locks the row, so two uploads at once can't lose a file
+export async function setUserAvatar(id, filename, mime) {
+    const result = await pool.query(
+        `UPDATE users u
+         SET user_avatar_filename = $2,
+             user_avatar_mime = $3
+         FROM (
+             SELECT user_id, user_avatar_filename AS old_filename
+             FROM users
+             WHERE user_id = $1
+             FOR UPDATE
+         ) old
+         WHERE u.user_id = old.user_id
+         RETURNING u.user_id, old.old_filename`,
+        [id, filename, mime]
+    );
+    return result.rows[0]; // undefined = no such user; old_filename NULL = no avatar before
+}
+
+// For serving the avatar file. By username, because profile pages use usernames
+export async function getUserAvatar(username) {
+    const result = await pool.query(
+        `SELECT user_avatar_filename, user_avatar_mime
+         FROM users
+         WHERE user_username = $1
+           AND user_avatar_filename IS NOT NULL`,
+        [username]
+    );
+    return result.rows[0]; // undefined = no user or no avatar → both 404
 }
