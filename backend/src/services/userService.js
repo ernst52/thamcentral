@@ -2,6 +2,8 @@ import fs from 'fs/promises';
 import path from 'path';
 import { getUserProfile, updateUserProfile, setUserAvatar, getUserAvatar } from '../models/userModel.js';
 import { AVATAR_DIR } from '../middleware/upload.js';
+import { createVisit, getVisitsByUserId, deleteVisit, getVisitStatsByUserId } from '../models/visitModel.js';
+import { fetchCaveByCode } from './caveService.js';
 
 // GET /api/users/me: the owner sees everything on their own profile, public or not
 export async function fetchOwnProfile(userId) {
@@ -11,7 +13,7 @@ export async function fetchOwnProfile(userId) {
         err.status = 404;
         throw err;
     }
-    return profile;
+    return { ...profile, visit_stats: await getVisitStatsByUserId(userId) }; // { total_visits, total_caves }
 }
 
 // PATCH /api/users/me. fields = validated req.body, only the fields being changed
@@ -22,7 +24,7 @@ export async function editOwnProfile(userId, fields) {
         err.status = 404;
         throw err;
     }
-    return profile;
+    return { ...profile, visit_stats: await getVisitStatsByUserId(userId) }; // same shape as GET, so the frontend can use either response
 }
 
 // AVATAR
@@ -84,4 +86,30 @@ export async function fetchAvatar(username) {
         filePath: path.join(AVATAR_DIR, avatar.user_avatar_filename),
         mime: avatar.user_avatar_mime
     };
+}
+
+// VISITS
+
+// GET: own visits only, there is no way to ask for someone else's (dates and notes are private)
+export async function fetchOwnVisits(userId) {
+    return await getVisitsByUserId(userId); // [] if none yet, not an error
+}
+
+// POST: log a visit to a cave (FR-08.01). visit = validated req.body
+export async function addVisit(userId, visit) {
+    const cave = await fetchCaveByCode(visit.cave_code); // 404 if wrong code or soft deleted
+    const saved = await createVisit(userId, cave.cave_id, visit.visit_date, visit.visit_note || null); // '' or missing → NULL
+
+    return { ...saved, cave_code: cave.cave_code, cave_name: cave.cave_name }; // so the frontend can show it without another request
+}
+
+// DELETE: own visits only (FR-08.03)
+export async function removeOwnVisit(userId, visitId) {
+    const deleted = await deleteVisit(visitId, userId);
+    if (!deleted) { // no such visit OR someone else's, same answer so nobody can probe which ids exist
+        const err = new Error('Visit not found');
+        err.status = 404;
+        throw err;
+    }
+    return deleted; // { visit_id }
 }

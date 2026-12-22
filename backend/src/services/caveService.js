@@ -4,7 +4,7 @@ import { getCaveByParam, getCaveByCode, getMapCave, getNearbyCaves, getProvinces
 import { createCaveImage, getCaveImageById, deleteCaveImage, getCaveImagesByCaveId } from '../models/caveImageModel.js';
 import { CAVE_IMAGE_DIR, CAVE_MAP_DIR } from '../middleware/upload.js';
 import { getChangelogByCaveId } from '../models/changelogModel.js';
-
+import { getVisitTotalsByCaveId } from '../models/visitModel.js';
 
 // GET 
 /* For testing
@@ -38,24 +38,25 @@ export async function fetchCaveByCode(code) {
 const NEARBY_RADIUS_KM = 10;
 const NEARBY_LIMIT = 10;
 
-// Cave detail page: the cave + its image ids + nearby caves (FR-03.05-06)
+// Cave detail page: the cave + its image ids + nearby caves (FR-03.05-06) + visit totals (FR-08.05)
 export async function fetchCaveDetail(code) {
     const cave = await fetchCaveByCode(code); // 404 if wrong code or soft deleted
 
     // A cave with no coordinates can't have "nearby", so skip the query instead of failing
     const hasCoords = cave.cave_latitude !== null && cave.cave_longitude !== null;
 
-    const [images, nearby] = await Promise.all([
+    const [images, nearby, visits] = await Promise.all([
         getCaveImagesByCaveId(cave.cave_id),
         hasCoords
             ? getNearbyCaves(cave.cave_id, cave.cave_latitude, cave.cave_longitude, NEARBY_RADIUS_KM, NEARBY_LIMIT)
-            : []
+            : [],
+        getVisitTotalsByCaveId(cave.cave_id)
     ]);
 
     // Same rule as the map: admin's pick, else oldest photo (images are sorted by image_id ASC), else null → frontend default
     const thumbnail_image_id = cave.cave_thumbnail_image_id ?? images[0]?.image_id ?? null;
 
-    return { ...toPublicCave(cave), thumbnail_image_id, images, nearby };
+    return { ...toPublicCave(cave), thumbnail_image_id, images, nearby, visits }; // visits = { total_visits, total_visitors }, never dates or names
 }
 
 // Cave history for contributors and admins (FR-06.08). The route already checked the role

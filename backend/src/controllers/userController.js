@@ -1,4 +1,4 @@
-import { fetchOwnProfile, editOwnProfile, uploadOwnAvatar, removeOwnAvatar, fetchAvatar } from '../services/userService.js';
+import { fetchOwnProfile, editOwnProfile, uploadOwnAvatar, removeOwnAvatar, fetchAvatar, addVisit, fetchOwnVisits, removeOwnVisit } from '../services/userService.js';
 
 // GET /api/users/me: own full profile. /api/auth/me stays the small "who am I" check for the header
 export async function conGetOwnProfile(req, res, next) {
@@ -77,6 +77,57 @@ export async function conGetAvatar(req, res, next) {
                     return next(notFound);
                 }
             }
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// GET /api/users/me/visits: own visit log, with dates and notes
+export async function conGetOwnVisits(req, res, next) {
+    try {
+        const visits = await fetchOwnVisits(req.user.user_id); // id comes from the login cookie, never from the request
+
+        res.status(200).json({
+            success: true,
+            data: visits
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// POST /api/users/me/visits. req.body is already checked by createVisitSchema
+export async function conCreateVisit(req, res, next) {
+    try {
+        const visit = await addVisit(req.user.user_id, req.body);
+
+        console.log(`User ${req.user.user_username} logged a visit`); // no cave or date in the logs, visits are private
+        res.status(201).json({
+            success: true,
+            data: visit
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// DELETE /api/users/me/visits/:id
+export async function conDeleteOwnVisit(req, res, next) {
+    try {
+        const id = Number(req.params.id); // Number, not parseInt: parseInt("12abc") is 12 and would delete visit 12
+        if (!Number.isInteger(id) || id < 1 || id > 2147483647) { // 2147483647 = biggest Postgres INT
+            const err = new Error('Invalid visit id');
+            err.status = 400;
+            return next(err);
+        }
+
+        const result = await removeOwnVisit(req.user.user_id, id);
+
+        console.log(`User ${req.user.user_username} deleted a visit`);
+        res.status(200).json({
+            success: true,
+            data: result // { visit_id }
         });
     } catch(err) {
         next(err)

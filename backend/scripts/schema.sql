@@ -164,3 +164,16 @@ CREATE TABLE cave_changelog(
 
 CREATE INDEX idx_cave_changelog_cave_id ON cave_changelog(changelog_cave_id); -- cave page loads one cave's history
 
+-- CAVE VISITS (member's personal log: FR-08.01, .03, .05)
+-- No UNIQUE on user + cave: visiting the same cave again is a new row
+CREATE TABLE cave_visits(
+    visit_id SERIAL PRIMARY KEY,
+    visit_user_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    visit_cave_id INT NOT NULL REFERENCES caves(cave_id) ON DELETE CASCADE, -- caves are soft deleted, so this only fires on a real wipe
+    visit_date DATE NOT NULL, -- the day they went, no time. Private: only the owner sees it
+    visit_note TEXT, -- optional, length limited in the validator. Private, same as the date
+    visit_created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_cave_visits_user_id ON cave_visits(visit_user_id); -- profile loads one user's visits
+CREATE INDEX idx_cave_visits_cave_id ON cave_visits(visit_cave_id); -- cave page counts one cave's visits
