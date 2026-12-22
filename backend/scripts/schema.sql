@@ -6,6 +6,9 @@ CREATE TABLE users(
     user_password_hash VARCHAR(255), -- NULL until activated with invite code
     user_role VARCHAR(15) NOT NULL DEFAULT 'MEMBER' CHECK (user_role IN ('MEMBER','CONTRIBUTOR','ADMIN')),
     user_status VARCHAR(15) NOT NULL DEFAULT 'PENDING' CHECK (user_status IN ('PENDING','ACTIVE','SUSPENDED','REVOKED')),
+    user_bio TEXT, -- short "about me" on the profile, length limited in the validator
+    user_is_public BOOLEAN NOT NULL DEFAULT TRUE, -- FALSE = other members only see display name + avatar, admin sees all
+    user_contacts JSONB NOT NULL DEFAULT '[]', -- [{"type":"LINE","value":"steve99"}], the user picks what to share
     user_created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 

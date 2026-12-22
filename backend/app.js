@@ -10,6 +10,7 @@ import authRouter from './src/routes/authRoute.js'
 import adminRouter from './src/routes/adminRoute.js'
 import termsRouter from './src/routes/termsRoute.js'
 import changeRequestRouter from './src/routes/changeRequestRoute.js'
+import userRouter from './src/routes/userRoute.js'
 import { errorHandler } from './src/middleware/errorHandler.js';
 import { authMiddleware, requireTerms } from './src/middleware/auth.js';
 
@@ -49,6 +50,9 @@ app.use('/api/terms', termsRouter);
 
 // Change requests (contributor proposals)
 app.use('/api/requests', authMiddleware, requireTerms, changeRequestRouter);
+
+// Users (profiles). Login needed for everything here: "public" profile means other members, not the internet
+app.use('/api/users', authMiddleware, requireTerms, userRouter);
 
 // Error handler
 app.use(errorHandler)

@@ -29,6 +29,16 @@ export async function getAllUsers() {
     return result.rows; // newest first, no password hashes
 }
 
+// Full profile for the owner's own page. Separate from getUserById, which runs on every request and should stay small
+export async function getUserProfile(id) {
+    const result = await pool.query(
+        `SELECT user_id, user_username, user_display_name, user_role, user_bio, user_is_public, user_contacts, user_created_at
+         FROM users WHERE user_id = $1`,
+        [id]
+    );
+    return result.rows[0]; // undefined if not found
+}
+
 // POST
 // User + invite in ONE transaction: if the invite insert fails, the user isn't left behind half-made
 export async function createUserWithInvite(username, displayName, role, code, expiresAt, createdBy) {
@@ -222,4 +232,27 @@ export async function revokeUnusedCodes(userId) {
         [userId]
     );
     return result.rows; // empty array = nothing to revoke
+}
+
+// Only these can be changed by the user. Username, role and status are left out on purpose
+const PROFILE_WRITABLE_COLUMNS = ['user_display_name', 'user_bio', 'user_is_public', 'user_contacts'];
+
+// User edits their own profile. fields = validated req.body, only the fields they are changing
+export async function updateUserProfile(id, fields) {
+    const columns = Object.keys(fields).filter(col => PROFILE_WRITABLE_COLUMNS.includes(col));
+    const values = columns.map(col =>
+        col === 'user_contacts' ? JSON.stringify(fields[col]) : fields[col] // pg turns a JS array into a Postgres array, JSONB needs a JSON string
+    );
+    const setClause = columns.map((col, i) => `${col} = $${i + 1}`); // ['user_bio = $1', 'user_is_public = $2', ...]
+
+    values.push(id); // id is the last value, so its number is values.length
+
+    const result = await pool.query(
+        `UPDATE users
+         SET ${setClause.join(', ')}
+         WHERE user_id = $${values.length}
+         RETURNING user_id, user_username, user_display_name, user_role, user_bio, user_is_public, user_contacts, user_created_at`,
+        values
+    );
+    return result.rows[0]; // undefined if user not found
 }
