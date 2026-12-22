@@ -150,19 +150,17 @@ export async function getTopCaves(column, limit) {
     return result.rows; // longest/deepest first
 }
 
-// Homepage beginner list (F-04). Only caves an admin has marked BEGINNER: NULL difficulty means "not rated yet", not easy
-export async function getBeginnerCaves(limit) {
+// Homepage beginner recommendations (F-04). Only caves an admin put on the list, whatever their difficulty. No limit: the admin decides how many
+export async function getBeginnerCaves() {
     const result = await pool.query(
         `SELECT cave_code, cave_name, cave_province, cave_length, cave_depth,
-                cave_land_status, cave_difficulty
+                cave_land_status, cave_difficulty, cave_beginner_recommended_at
          FROM caves
          WHERE cave_deleted_at IS NULL
-           AND cave_difficulty = 'BEGINNER'
-         ORDER BY cave_name ASC, cave_code ASC
-         LIMIT $1`,
-        [limit]
+           AND cave_beginner_recommended_at IS NOT NULL
+         ORDER BY cave_beginner_recommended_at DESC, cave_code ASC`
     );
-    return result.rows; // [] until an admin marks some caves BEGINNER
+    return result.rows; // newest pick first, [] until an admin adds some caves
 }
 
 // Homepage "recently added" list (optional F-04 extra). A cave counts as added when it has an ADD changelog entry,
@@ -495,4 +493,22 @@ export async function setCaveThumbnail(code, imageId) {
         [code, imageId]
     );
     return result.rows[0]; // undefined = no such cave / soft deleted, OR the photo isn't this cave's
+}
+
+
+// BEGINNER RECOMMENDATIONS
+// Admin puts a cave on the homepage beginner list (true) or takes it off (false). Nothing gets on the list automatically
+// COALESCE keeps the first date, so adding a cave that's already on the list doesn't move it back to the top
+export async function setBeginnerRecommended(code, recommended) {
+    const result = await pool.query(
+        `UPDATE caves
+         SET cave_beginner_recommended_at = CASE
+             WHEN $2::boolean THEN COALESCE(cave_beginner_recommended_at, NOW())
+             ELSE NULL
+         END
+         WHERE cave_code = $1 AND cave_deleted_at IS NULL
+         RETURNING cave_code, cave_name, cave_beginner_recommended_at`,
+        [code, recommended]
+    );
+    return result.rows[0]; // undefined = no such cave, or soft deleted
 }

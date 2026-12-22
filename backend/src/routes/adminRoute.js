@@ -4,7 +4,7 @@ import { conCreateInvite, conListUsers, conUpdateStatus, conUpdateRole, conIssue
 import { uploadCaveImage, uploadCaveMap } from '../middleware/upload.js';
 import { conUploadCaveImage } from '../controllers/adminController.js';
 import { conDeleteCaveImage } from '../controllers/adminController.js';
-import { conCreateCave, conUpdateCave, conDeleteCave, conUploadCaveMap, conDeleteCaveMap, conSetCaveThumbnail } from '../controllers/adminController.js';
+import { conCreateCave, conUpdateCave, conDeleteCave, conUploadCaveMap, conDeleteCaveMap, conSetCaveThumbnail, conAddBeginnerRecommendation, conRemoveBeginnerRecommendation } from '../controllers/adminController.js';
 import { validate } from '../middleware/validate.js';
 import { createCaveSchema, updateCaveSchema } from '../validators/caveValidator.js';
 import { conListChangeRequests, conGetChangeRequest, conRejectRequest, conApproveRequest, checkRequestId } from '../controllers/changeRequestController.js';
@@ -25,6 +25,7 @@ router.post('/users/:id/reset-code', conIssueResetCode); // FR-05.17
 router.post('/caves/:code/images', uploadCaveImage, conUploadCaveImage); // NFR-07: multer runs AFTER auth + ADMIN check, so strangers can't even write a file
 router.post('/caves/:code/map', uploadCaveMap, conUploadCaveMap); // FR-06.04: one map per cave, uploading again replaces it
 router.post('/caves', validate(createCaveSchema), conCreateCave); // FR-06.01: auth + ADMIN (router.use) → Joi → controller
+router.post('/caves/:code/recommendation', conAddBeginnerRecommendation); // F-04: put a cave on the homepage beginner list, no body
 
 // PATCH
 router.patch('/users/:id/status', conUpdateStatus);
@@ -39,5 +40,6 @@ router.patch('/requests/:id/approve', checkRequestId, validate(approveRequestSch
 router.delete('/images/:id', conDeleteCaveImage); // hard delete: row + file
 router.delete('/caves/:code', conDeleteCave); // FR-06.03: soft delete, no body so no Joi
 router.delete('/caves/:code/map', conDeleteCaveMap); // FR-06.04: removes map + file, cave stays
+router.delete('/caves/:code/recommendation', conRemoveBeginnerRecommendation); // F-04: off the beginner list, cave stays
 
 export default router;

@@ -5,27 +5,46 @@ import app from '../app.js';
 import pool from '../src/config/db.js';
 import { loginAs } from './helpers.js';
 
+let adminCookie;
 let memberCookie;
 let home; // the homepage data, fetched once and checked by several tests
+let pick; // { cave_code } a live cave that is NOT on the beginner list, the tests add and remove it
 
 before(async () => {
+    adminCookie = await loginAs('ADMIN');
     memberCookie = await loginAs('MEMBER');
     const res = await request(app).get('/api/cave/home').set('Cookie', memberCookie);
     assert.equal(res.status, 200);
     home = res.body.data;
+
+    // Not rated BEGINNER on purpose: the admin's pick decides, not the difficulty
+    const result = await pool.query(
+        `SELECT cave_code FROM caves
+         WHERE cave_deleted_at IS NULL
+           AND cave_beginner_recommended_at IS NULL
+           AND cave_difficulty IS DISTINCT FROM 'BEGINNER'
+         ORDER BY cave_id
+         LIMIT 1`
+    );
+    pick = result.rows[0];
 });
 
-// Close DB pool when this file is done
-after(() => pool.end());
+// Take the test cave off the list even if a test failed halfway, then close DB pool when this file is done
+after(async () => {
+    if (pick) await pool.query('UPDATE caves SET cave_beginner_recommended_at = NULL WHERE cave_code = $1', [pick.cave_code]);
+    await pool.end();
+});
 
 test('GET /api/cave/home without login returns 401 (no data before login)', async () => {
     const res = await request(app).get('/api/cave/home');
     assert.equal(res.status, 401);
 });
 
-test('homepage has the 4 lists, each at most 10 caves', () => {
+test('homepage has the 4 lists, the automatic ones at most 10 caves', () => {
     for (const list of ['beginner', 'longest', 'deepest', 'recent']) {
         assert.ok(Array.isArray(home[list]), `${list} should be an array`);
+    }
+    for (const list of ['longest', 'deepest', 'recent']) { // beginner has no limit, the admin decides
         assert.ok(home[list].length <= 10, `${list} has more than 10`);
     }
 });
@@ -41,8 +60,36 @@ for (const [list, column] of [['longest', 'cave_length'], ['deepest', 'cave_dept
     });
 }
 
-test('beginner list only has BEGINNER caves (NULL difficulty is not easy)', () => {
-    assert.ok(home.beginner.every(cave => cave.cave_difficulty === 'BEGINNER'));
+test('admin adds a cave to the beginner list and removes it again', async () => {
+    const url = `/api/admin/caves/${pick.cave_code}/recommendation`;
+    const getBeginner = async () => {
+        const res = await request(app).get('/api/cave/home').set('Cookie', memberCookie);
+        return res.body.data.beginner;
+    };
+
+    const added = await request(app).post(url).set('Cookie', adminCookie);
+    assert.equal(added.status, 200);
+    assert.equal((await getBeginner())[0].cave_code, pick.cave_code); // newest pick comes first
+
+    const again = await request(app).post(url).set('Cookie', adminCookie);
+    assert.equal(again.body.data.cave_beginner_recommended_at, added.body.data.cave_beginner_recommended_at); // adding twice keeps the date
+
+    const removed = await request(app).delete(url).set('Cookie', adminCookie);
+    assert.equal(removed.status, 200);
+    assert.ok((await getBeginner()).every(cave => cave.cave_code !== pick.cave_code));
+});
+
+test('member cannot change the beginner list (403)', async () => {
+    const url = `/api/admin/caves/${pick.cave_code}/recommendation`;
+    const add = await request(app).post(url).set('Cookie', memberCookie);
+    const remove = await request(app).delete(url).set('Cookie', memberCookie);
+    assert.equal(add.status, 403);
+    assert.equal(remove.status, 403);
+});
+
+test('recommending a cave that does not exist returns 404', async () => {
+    const res = await request(app).post('/api/admin/caves/NOPE99/recommendation').set('Cookie', adminCookie);
+    assert.equal(res.status, 404);
 });
 
 test('recent list leaks no user info and no filenames (members see it)', () => {

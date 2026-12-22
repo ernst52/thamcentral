@@ -45,6 +45,7 @@ CREATE TABLE caves(
         CHECK (cave_land_status IN ('OPEN','RESTRICTED','PERMIT_REQUIRED','CLOSED','UNKNOWN')), -- anything but OPEN = warning (BRL-04)
     cave_land_status_note TEXT, -- why it's restricted, shown in the banner (FR-03.08)
     cave_difficulty VARCHAR(15) CHECK (cave_difficulty IN ('BEGINNER','INTERMEDIATE','HARD')), -- NULL = not set yet, admin sets it (BRL-09)
+    cave_beginner_recommended_at TIMESTAMP WITH TIME ZONE, -- when an admin put it on the homepage beginner recommendations, NULL = not on the list
     cave_risk TEXT, -- e.g. flooding in rainy season
     cave_condition TEXT, -- current state of the cave (FR-03.07)
     cave_required_skills TEXT[], -- {SRT,Swimming}, same style as cave_tags

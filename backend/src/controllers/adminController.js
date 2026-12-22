@@ -1,5 +1,5 @@
 import { createInvite, listUsers, changeUserStatus, changeUserRole, issueResetCode, revokeUserCodes } from '../services/adminService.js';
-import { addCaveImage, removeCaveImage, addCave, editCave, removeCave, uploadMap, removeMap, setThumbnail } from '../services/caveService.js';
+import { addCaveImage, removeCaveImage, addCave, editCave, removeCave, uploadMap, removeMap, setThumbnail, changeBeginnerRecommendation } from '../services/caveService.js';
 
 // POST
 export async function conCreateInvite(req, res, next) {
@@ -254,6 +254,37 @@ export async function conSetCaveThumbnail(req, res, next) {
         res.status(200).json({
             success: true,
             data: result // { cave_code, cave_thumbnail_image_id }
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+
+// POST /api/admin/caves/:code/recommendation  no body, puts the cave on the homepage beginner list
+export async function conAddBeginnerRecommendation(req, res, next) {
+    try {
+        const cave = await changeBeginnerRecommendation(req.params.code, true);
+
+        console.log(`Admin ${req.user.user_username} added cave ${cave.cave_code} to beginner recommendations`);
+        res.status(200).json({
+            success: true,
+            data: cave // { cave_code, cave_name, cave_beginner_recommended_at }
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// DELETE /api/admin/caves/:code/recommendation  takes the cave off the list, the cave itself stays
+export async function conRemoveBeginnerRecommendation(req, res, next) {
+    try {
+        const cave = await changeBeginnerRecommendation(req.params.code, false);
+
+        console.log(`Admin ${req.user.user_username} removed cave ${cave.cave_code} from beginner recommendations`);
+        res.status(200).json({
+            success: true,
+            data: cave // cave_beginner_recommended_at is null now
         });
     } catch(err) {
         next(err)
