@@ -1,4 +1,5 @@
 import { login, activate, resetPassword } from '../services/authService.js';
+import { fetchTermsStatus } from '../services/termsService.js';
 
 const isProd = process.env.NODE_ENV === 'production';
 
@@ -49,13 +50,15 @@ export async function conLogout(req, res, next) {
 
 // GET /api/auth/me: who is logged in, so pages can show role-based parts (FR-05.16)
 // authMiddleware already loaded the user from the DB (only safe columns, no password hash)
+// No requireTerms on this route, so it also tells the frontend if the terms modal must show (FR-05.14)
 export async function conMe(req, res, next) {
     try {
         const { user_id, user_username, user_display_name, user_role } = req.user;
+        const { accepted } = await fetchTermsStatus(user_id); // same check requireTerms uses
 
         res.status(200).json({
             success: true,
-            data: { user_id, user_username, user_display_name, user_role }
+            data: { user_id, user_username, user_display_name, user_role, terms_accepted: accepted }
         });
     } catch(err) {
         next(err)
