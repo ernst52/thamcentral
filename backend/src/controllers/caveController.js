@@ -40,7 +40,7 @@ export async function conGetCaveByParam(req, res, next) {
 export async function conGetCaveByCode(req, res, next) {
     try {
         const { code } = req.params;
-        const cave = await fetchCaveDetail(code); // cave + images + nearby (FR-03.05-06)
+        const cave = await fetchCaveDetail(code, req.user.user_id); // cave + images + nearby (FR-03.05-06) + is_favorite for this user
 
         console.log(`Cave ${code} loaded`)
         res.status(200).json({

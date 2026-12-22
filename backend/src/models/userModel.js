@@ -39,6 +39,17 @@ export async function getUserProfile(id) {
     return result.rows[0]; // undefined if not found
 }
 
+// Someone else's profile page, looked up by username. Returns everything, INCLUDING private fields:
+// the service must remove what the viewer isn't allowed to see before sending it
+export async function getUserProfileByUsername(username) {
+    const result = await pool.query(
+        `SELECT user_id, user_username, user_display_name, user_role, user_status, user_bio, user_is_public, user_contacts, user_created_at, user_avatar_filename IS NOT NULL AS has_avatar
+         FROM users WHERE user_username = $1`,
+        [username]
+    );
+    return result.rows[0]; // undefined if not found
+}
+
 // POST
 // User + invite in ONE transaction: if the invite insert fails, the user isn't left behind half-made
 export async function createUserWithInvite(username, displayName, role, code, expiresAt, createdBy) {

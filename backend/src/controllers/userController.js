@@ -1,9 +1,23 @@
-import { fetchOwnProfile, editOwnProfile, uploadOwnAvatar, removeOwnAvatar, fetchAvatar, addVisit, fetchOwnVisits, removeOwnVisit } from '../services/userService.js';
+import { fetchOwnProfile, fetchUserProfile, editOwnProfile, uploadOwnAvatar, removeOwnAvatar, fetchAvatar, addVisit, fetchOwnVisits, removeOwnVisit, fetchOwnFavorites, addFavorite, removeFavorite } from '../services/userService.js';
 
 // GET /api/users/me: own full profile. /api/auth/me stays the small "who am I" check for the header
 export async function conGetOwnProfile(req, res, next) {
     try {
         const profile = await fetchOwnProfile(req.user.user_id); // id comes from the login cookie, never from the request
+
+        res.status(200).json({
+            success: true,
+            data: profile
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// GET /api/users/:username: another member's profile. The service decides what this viewer may see
+export async function conGetUserProfile(req, res, next) {
+    try {
+        const profile = await fetchUserProfile(req.params.username, req.user);
 
         res.status(200).json({
             success: true,
@@ -128,6 +142,50 @@ export async function conDeleteOwnVisit(req, res, next) {
         res.status(200).json({
             success: true,
             data: result // { visit_id }
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// GET /api/users/me/favorites: own favorite caves, newest first
+export async function conGetOwnFavorites(req, res, next) {
+    try {
+        const favorites = await fetchOwnFavorites(req.user.user_id); // id comes from the login cookie, never from the request
+
+        res.status(200).json({
+            success: true,
+            data: favorites
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// POST /api/users/me/favorites/:code  no body
+export async function conAddFavorite(req, res, next) {
+    try {
+        const result = await addFavorite(req.user.user_id, req.params.code);
+
+        console.log(`User ${req.user.user_username} added a favorite`); // no cave in the logs, favorites are private
+        res.status(200).json({ // 200, not 201: it may already be a favorite, then nothing new is created
+            success: true,
+            data: result // { cave_code, is_favorite: true }
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// DELETE /api/users/me/favorites/:code
+export async function conRemoveFavorite(req, res, next) {
+    try {
+        const result = await removeFavorite(req.user.user_id, req.params.code);
+
+        console.log(`User ${req.user.user_username} removed a favorite`);
+        res.status(200).json({
+            success: true,
+            data: result // { cave_code, is_favorite: false }
         });
     } catch(err) {
         next(err)

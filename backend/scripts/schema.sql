@@ -177,3 +177,12 @@ CREATE TABLE cave_visits(
 
 CREATE INDEX idx_cave_visits_user_id ON cave_visits(visit_user_id); -- profile loads one user's visits
 CREATE INDEX idx_cave_visits_cave_id ON cave_visits(visit_cave_id); -- cave page counts one cave's visits
+
+-- CAVE FAVORITES (private to the owner: FR-08.02)
+-- One row = this user favorited this cave. Removing a favorite deletes the row
+CREATE TABLE cave_favorites(
+    favorite_user_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    favorite_cave_id INT NOT NULL REFERENCES caves(cave_id) ON DELETE CASCADE, -- caves are soft deleted, so this only fires on a real wipe
+    favorite_created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(), -- list is sorted by this, newest first
+    PRIMARY KEY (favorite_user_id, favorite_cave_id) -- same cave can't be favorited twice, and it doubles as the index for loading one user's list
+);
