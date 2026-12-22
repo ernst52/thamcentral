@@ -16,7 +16,7 @@ async function seeds() {
 
     for (const cave of caves) {
         try {
-            const result = await pool.query(
+            await pool.query(
             `INSERT INTO caves (
             cave_code, 
             cave_name, 
