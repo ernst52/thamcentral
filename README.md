@@ -63,8 +63,11 @@ npm run dev
 
 ## 5. การทำงานร่วมกันและการแจ้งข้อบกพร่อง
 
-- branch หลัก: `main`
-- วิธีรวมโค้ด: ทำใน branch แยก เปิด pull request ให้เพื่อนรีวิวก่อน merge ส่วนที่เป็นระดับ 3 (Access Gate, land_status/คำเตือน, approval flow) ต้องมีผู้รีวิว 2 คน
-- CI ที่รันทุก pull request: ยังไม่มี [หรือ GitHub Actions รัน `node --test` ถ้าตั้งแล้ว]
+- branch หลัก: `main` ห้าม push เข้า `main` โดยตรง
+- วิธีรวมโค้ด: ทำใน branch แยก (เช่น `feat/...`, `fix/...`, `chore/...`) แล้วเปิด pull request เข้า `main`
+- กติกาการรีวิว: pull request ต้องได้ Approve จากผู้รีวิวอย่างน้อย 1 คน และ CI ต้องผ่านก่อน merge ส่วนที่เป็นระดับ 3 (Access Gate, land_status/คำเตือน, approval flow) ต้องมีผู้รีวิว 2 คน
+- ผู้รีวิว: สมาชิกอีกคนในทีมรีวิว pull request ของกันและกัน (ปลา ↔ จ้อง) ผู้เปิด pull request ห้ามกด merge งานตัวเองก่อนได้ Approve
+- CI ที่รันทุก pull request: GitHub Actions ([.github/workflows/lint.yml](.github/workflows/lint.yml)) รัน ESLint ใน `backend/` ด้วย `npm run lint` (ต้องไม่มี error และ warning)
+- ตรวจก่อนเปิด pull request: `cd backend` แล้ว `npm run lint`
 - แจ้งข้อบกพร่อง: เปิด issue ติดป้าย `type:defect` กับป้ายความรุนแรงหนึ่งป้าย `severity:critical`, `severity:major` หรือ `severity:minor`
 - รุ่นของเอกสาร: ใช้ git tag เช่น `srs-v1.0`, `srs-v1.1`
