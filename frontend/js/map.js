@@ -197,7 +197,7 @@ loadCaves();
 async function loadCaves() {
   try {
     // URL
-    const url = new URL('http://localhost:5000/api/cave/map');
+    const url = new URL('/api/cave/map', window.location.origin);
 
     // Filters
     if (activeLMin !== '') url.searchParams.append('length_min', activeLMin); // This !== '' is for like prevention. Normally if 0 passed down JS won't read because its falsy
