@@ -84,5 +84,6 @@ body > nav div a:hover {
 }
 
 #site-user a[href="login.html"]   { --icon: url('https://unpkg.com/lucide-static@1.96.0/icons/log-in.svg'); }
+#site-user a[href="activate.html"] { --icon: url('https://unpkg.com/lucide-static@1.96.0/icons/key-round.svg'); }
 #site-user a[href="profile.html"] { --icon: url('https://unpkg.com/lucide-static@1.96.0/icons/circle-user.svg'); }
 #site-user button                 { --icon: url('https://unpkg.com/lucide-static@1.96.0/icons/log-out.svg'); }

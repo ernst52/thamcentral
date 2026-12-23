@@ -31,7 +31,12 @@ function showLoggedOut() {
     const login = document.createElement('a');
     login.href = 'login.html';
     login.textContent = 'Log in';
-    userBox.appendChild(login);
+
+    const activate = document.createElement('a');
+    activate.href = 'activate.html';
+    activate.textContent = 'Activate account';
+
+    userBox.append(login, activate);
 }
 
 function showLoggedIn(user) {
