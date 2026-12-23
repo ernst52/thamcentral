@@ -33,11 +33,44 @@ function fileFilter(req, file, cb) {
     cb(null, true);
 }
 
-export const uploadCaveImage = multer({
+
+// The browser only claims a type, the first bytes of the file show what it really is
+const SIGNATURES = {
+    'image/jpeg': start => start.toString('hex', 0, 3) === 'ffd8ff',
+    'image/png': start => start.toString('hex', 0, 8) === '89504e470d0a1a0a',
+    'image/webp': start => start.toString('latin1', 0, 4) === 'RIFF' && start.toString('latin1', 8, 12) === 'WEBP',
+    'application/pdf': start => start.toString('latin1', 0, 5) === '%PDF-'
+};
+
+// Runs after multer, when the file is on disk. Refused files are deleted again
+async function checkFileType(req, res, next) {
+    if (!req.file) return next(); // the service answers "file is required"
+
+    try {
+        const start = Buffer.alloc(12); // 12 bytes is enough for every type above
+        const handle = await fs.promises.open(req.file.path, 'r');
+        try {
+            await handle.read(start, 0, 12, 0);
+        } finally {
+            await handle.close(); // Windows can't delete a file that is still open
+        }
+
+        if (SIGNATURES[req.file.mimetype](start)) return next();
+
+        await fs.promises.unlink(req.file.path);
+        const err = new Error('The file content does not match its type. Save it again as a real JPEG, PNG, WEBP or PDF');
+        err.status = 400;
+        next(err);
+    } catch (err) {
+        next(err);
+    }
+}
+
+export const uploadCaveImage = [multer({
     storage,
     fileFilter,
     limits: { fileSize: 5 * 1024 * 1024, files: 1 } // 5 MB, one image per request
-}).single('image'); // form-data field name must be "image"
+}).single('image'), checkFileType]; // form-data field name must be "image"
 
 // CAVE MAPS (FR-06.04): one per cave, images or PDF, bigger limit because surveys are large
 export const CAVE_MAP_DIR = path.join(__dirname, '../../uploads/maps');
@@ -66,11 +99,11 @@ function mapFileFilter(req, file, cb) {
 
 export const CAVE_MAP_MAX_MB = 20;
 
-export const uploadCaveMap = multer({
+export const uploadCaveMap = [multer({
     storage: mapStorage,
     fileFilter: mapFileFilter,
     limits: { fileSize: CAVE_MAP_MAX_MB * 1024 * 1024, files: 1 }
-}).single('map'); // form-data field name must be "map"
+}).single('map'), checkFileType]; // form-data field name must be "map"
 
 // AVATARS: one per user, small limit because they're only shown small
 export const AVATAR_DIR = path.join(__dirname, '../../uploads/avatars');
@@ -83,8 +116,8 @@ const avatarStorage = multer.diskStorage({
     }
 });
 
-export const uploadAvatar = multer({
+export const uploadAvatar = [multer({
     storage: avatarStorage,
     fileFilter, // same rule as cave images: JPEG, PNG or WEBP
     limits: { fileSize: 2 * 1024 * 1024, files: 1 } // 2 MB
-}).single('avatar'); // form-data field name must be "avatar"
+}).single('avatar'), checkFileType]; // form-data field name must be "avatar"

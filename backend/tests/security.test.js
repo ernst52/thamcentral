@@ -72,3 +72,14 @@ test('security headers are set (Helmet)', async () => {
     assert.equal(res.headers['referrer-policy'], 'strict-origin-when-cross-origin');
     assert.equal(res.headers['x-powered-by'], undefined); // don't advertise Express
 });
+
+test('search engines are told not to list pages or the API', async () => {
+    for (const url of ['/pages_html/homepage.html', '/api/cave']) {
+        const res = await request(app).get(url);
+        assert.equal(res.headers['x-robots-tag'], 'noindex, nofollow', url);
+    }
+
+    const robots = await request(app).get('/robots.txt');
+    assert.equal(robots.status, 200);
+    assert.match(robots.text, /Disallow: \/api\//);
+});

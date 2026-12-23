@@ -26,6 +26,10 @@ app.use(helmet({
     },
     referrerPolicy: { policy: "strict-origin-when-cross-origin" }
 })); // It just quietly sets secure HTTP headers on every response.
+app.use((req, res, next) => { // Tells search engines not to list anything from this site. Above express.static, so pages, files and API all get it
+    res.set('X-Robots-Tag', 'noindex, nofollow');
+    next();
+});
 if (process.env.NODE_ENV !== 'test') app.use(morgan('dev')); // For logging every request with method, path, status code and response time. Off during tests so output stays readable
 app.use(express.json()); // For turning fetched json into readable chunks used to be const bodyParser = require('body-parser'); but that's ancient
 app.use(cookieParser()); // Make cookies readable

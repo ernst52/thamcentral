@@ -122,6 +122,9 @@ test('wrong type, too large and missing file return 400 and save nothing', async
     const pdf = await upload(Buffer.from('%PDF-1.4'), { filename: 'me.pdf', contentType: 'application/pdf' });
     assert.equal(pdf.status, 400);
 
+    const fake = await upload(Buffer.from('just some text')); // says it's a PNG
+    assert.equal(fake.status, 400);
+    assert.match(fake.body.error, /does not match its type/);
     const tooLarge = await upload(Buffer.alloc(2 * 1024 * 1024 + 1));
     assert.equal(tooLarge.status, 400);
     assert.match(tooLarge.body.error, /avatars max 2 MB/);
