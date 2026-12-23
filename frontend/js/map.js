@@ -281,6 +281,14 @@ function buildPopup(cave) {
     addLine(box, `Length: ${sizeText(cave.cave_length)}`);
     addLine(box, `Depth: ${sizeText(cave.cave_depth)}`);
     box.append(`Coordinates: ${cave.cave_latitude}, ${cave.cave_longitude}`);
+    
+    // Every logged-in role can plan a trip, so no role check here
+    const planTrip = document.createElement('div');
+    const planTripLink = document.createElement('a');
+    planTripLink.href = `/pages_html/trip.html?code=${encodeURIComponent(cave.cave_code)}`;
+    planTripLink.textContent = 'Plan a trip to this cave';
+    planTrip.appendChild(planTripLink);
+    box.appendChild(planTrip);
 
     if (userRole === 'CONTRIBUTOR') box.appendChild(buildRequestLinks(cave));
     return box;

@@ -198,6 +198,11 @@ function showCave(cave) {
     showImages(cave.images);
     showMap(cave);
     showNearby(cave.nearby);
+    
+    // Trip PDF form with this cave already chosen
+    const planTripLink = document.getElementById('plan-trip-link');
+    planTripLink.href = `trip.html?code=${encodeURIComponent(cave.cave_code)}`;
+    planTripLink.hidden = false;
 }
 
 async function loadCave() {

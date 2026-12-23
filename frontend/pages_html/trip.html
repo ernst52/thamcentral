@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plan a trip - ThamCentral</title>
+</head>
+<body>
+    <h1>Plan a trip</h1>
+    <p>Fill this in to get a PDF you can print or send to someone you trust. ThamCentral does not save anything you type here.</p>
+
+    <!-- Must stay visible above the form (FR-07.14) -->
+    <section id="emergency-notice">
+        <strong>ThamCentral is not a rescue service.</strong>
+        Nobody here is watching your call-out time. In an emergency call 1669 or 1155.
+        <p lang="th">ThamCentral ไม่ใช่บริการกู้ภัยและไม่ทดแทนช่องทางฉุกเฉิน หากเกิดเหตุฉุกเฉินโทร 1669 หรือ 1155</p>
+    </section>
+
+    <!-- name = what trip.js reads. The server checks everything again -->
+    <form id="trip-form">
+        <!-- Cave from the system OR typed by hand, never both (FR-07.12). trip.js shows one part at a time -->
+        <fieldset>
+            <legend>Cave</legend>
+            <label><input type="radio" name="cave_source" value="system" checked> Choose a cave from ThamCentral</label><br>
+            <label><input type="radio" name="cave_source" value="manual"> My cave is not in ThamCentral</label>
+
+            <div id="cave-system">
+                <label>Search by name or code <input id="cave-search" maxlength="50" autocomplete="off"></label>
+                <ul id="cave-suggestions" hidden></ul>
+                <p>Selected cave: <strong id="cave-selected">none</strong></p>
+            </div>
+
+            <div id="cave-manual" hidden>
+                <label>Cave name * <input name="cave_name" maxlength="100"></label><br>
+                <label>Location * (coordinates or a description) <input name="cave_location" maxlength="300"></label>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Trip leader</legend>
+            <label>Name * <input name="leader_name" maxlength="100" required></label>
+            <label>Phone * <input name="leader_phone" type="tel" maxlength="26" required></label>
+        </fieldset>
+
+        <!-- trip.js adds one input per member -->
+        <fieldset>
+            <legend>Other members (max 30, without the leader)</legend>
+            <ul id="member-list"></ul>
+            <button type="button" id="add-member-btn">Add member</button>
+        </fieldset>
+
+        <!-- Date + time in every field: a trip can end after midnight -->
+        <fieldset>
+            <legend>Times (Thailand time)</legend>
+            <label>Entering the cave * <input name="entry_at" type="datetime-local" required></label><br>
+            <label>Expected exit * <input name="exit_at" type="datetime-local" required></label><br>
+            <label>Call-out time * <input name="callout_at" type="datetime-local" required></label>
+            <p>Call-out time: if nobody has heard from you by then, your contact should start calling for help.</p>
+        </fieldset>
+
+        <fieldset>
+            <legend>Meeting point or route</legend>
+            <label>Details * <textarea name="meeting_point" maxlength="500" required></textarea></label>
+        </fieldset>
+
+        <fieldset>
+            <legend>Emergency contact (someone not on the trip)</legend>
+            <label>Name * <input name="contact_name" maxlength="100" required></label>
+            <label>Phone * <input name="contact_phone" type="tel" maxlength="26" required></label>
+        </fieldset>
+
+        <button type="submit" id="trip-submit-btn">Create PDF</button>
+    </form>
+
+    <p id="trip-message" role="status"></p>
+    <p><a id="back-link" href="map.html">Back</a></p>
+
+<script src="../js/header.js"></script>
+<script src="../js/trip.js"></script>
+<script src="../js/footer.js"></script>
+</body>
+</html>
