@@ -1,6 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
-import { getCaveByParam, getCaveByCode, getMapCave, getNearbyCaves, getProvinces, createCaveLogged, updateCaveLogged, softDeleteCaveLogged, setCaveMap, getCaveMap, clearCaveMap, getTopCaves, getBeginnerCaves, getRecentlyAddedCaves, setCaveThumbnail, getCaveSuggestions, setBeginnerRecommended } from "../models/caveModel.js";
+import { getCaveByParam, getCaveByCode, getMapCave, getNearbyCaves, getProvinces, createCaveLogged, updateCaveLogged, softDeleteCaveLogged, setCaveMap, getCaveMap, clearCaveMap, getTopCaves, getBeginnerCaves, getRecentlyAddedCaves, setCaveThumbnail, getCaveSuggestions, setBeginnerRecommended, getAdminCaves, restoreCaveLogged } from "../models/caveModel.js";
 import { createCaveImage, getCaveImageById, deleteCaveImage, getCaveImagesByCaveId } from '../models/caveImageModel.js';
 import { CAVE_IMAGE_DIR, CAVE_MAP_DIR } from '../middleware/upload.js';
 import { getChangelogByCaveId } from '../models/changelogModel.js';
@@ -106,6 +106,28 @@ export async function fetchHomepage() {
 }
 
 // ADMIN CAVE CRUD (FR-06.01-03). Every change also writes a changelog entry (FR-06.08), adminId = who did it
+
+// GET: the admin table, can include soft-deleted caves
+const ADMIN_LIST_STATUSES = ['LIVE', 'DELETED', 'ALL'];
+
+export async function fetchAdminCaves(status = 'LIVE', search, pageSize, currentPage) { // no ?status= in the URL → live caves
+    if (!ADMIN_LIST_STATUSES.includes(status)) {
+        const err = new Error(`status must be one of: ${ADMIN_LIST_STATUSES.join(', ')}`);
+        err.status = 400;
+        throw err;
+    }
+
+    const text = typeof search === 'string' ? search.trim() : ''; // missing or ?search=a&search=b → no search
+    const escaped = text.replace(/[\\%_]/g, '\\$&'); // same as fetchCaveSuggestions: % and _ are plain characters here, not wildcards
+
+    // Clamped so a negative or giant number can't crash Postgres
+    const limit = Math.min(Math.max(parseInt(pageSize) || 20, 1), 100);
+    const page = Math.min(Math.max(parseInt(currentPage) || 1, 1), 1000000);
+
+    const { caves, totalCaves } = await getAdminCaves(status, escaped, limit, (page - 1) * limit);
+    return { caves, totalCaves, limit, page }; // limit + page are the clamped ones
+}
+
 // POST
 export async function addCave(caveData, adminId) {
     try {
@@ -140,6 +162,17 @@ export async function removeCave(code, adminId) {
         throw err;
     }
     return cave;
+}
+
+// PATCH: undo a soft delete
+export async function restoreCave(code, adminId) {
+    const cave = await restoreCaveLogged(code, adminId);
+    if (!cave) { // wrong code OR the cave isn't deleted
+        const err = new Error('No deleted cave with this code');
+        err.status = 404;
+        throw err;
+    }
+    return cave; // cave_deleted_at is null now
 }
 
 // UPLOAD IMAGES

@@ -208,6 +208,39 @@ export async function getCaveSuggestions(q, limit) {
     return result.rows; // [] if nothing matches
 }
 
+
+// Admin cave list. The ONLY cave list that can show soft-deleted caves, so admins can find and restore them
+// The condition goes into the SQL text, so status must be one of these keys, never raw user input
+const ADMIN_CAVE_STATUS = {
+    LIVE: 'cave_deleted_at IS NULL',
+    DELETED: 'cave_deleted_at IS NOT NULL',
+    ALL: 'TRUE'
+};
+
+export async function getAdminCaves(status, search, limit, offset) {
+    if (!Object.hasOwn(ADMIN_CAVE_STATUS, status)) {
+        throw new Error(`getAdminCaves: status ${status} not allowed`); // the service checks first, so this is a programmer mistake (500)
+    }
+
+    const where = `WHERE ${ADMIN_CAVE_STATUS[status]} AND (cave_name ILIKE $1 OR cave_code ILIKE $1)`;
+    const pattern = `%${search}%`; // empty search = '%%', matches everything
+
+    const [countResult, result] = await Promise.all([
+        pool.query(`SELECT COUNT(*)::int AS total FROM caves ${where}`, [pattern]),
+        pool.query(
+            `SELECT cave_code, cave_name, cave_province, cave_length, cave_depth,
+                    cave_land_status, cave_difficulty, cave_beginner_recommended_at,
+                    cave_updated_at, cave_deleted_at
+             FROM caves
+             ${where}
+             ORDER BY cave_deleted_at DESC NULLS LAST, cave_code ASC
+             LIMIT $2 OFFSET $3`,
+            [pattern, limit, offset]
+        )
+    ]);
+    return { caves: result.rows, totalCaves: countResult.rows[0].total }; // deleted caves first (newest delete on top), then live by code
+}
+
 export async function getMapCave(code, name, province, length_min, length_max, depth_min, depth_max, sort, order, search) {
     // We do this since if user only filters by name and not province query will breaks because province is undefined
     const conditions = ['cave_deleted_at IS NULL']; // soft-deleted caves never show up (FR-06.03)
@@ -405,6 +438,24 @@ export async function softDeleteCaveLogged(code, adminId) {
         if (!cave) return undefined; // no such cave, or already deleted → rollback, no changelog row
 
         await createChangelogEntry({ caveId: cave.cave_id, action: 'DELETE', submittedBy: adminId }, client);
+        return cave;
+    });
+}
+
+// Admin brings a soft-deleted cave back + changelog. Photos, map, visits and favorites never left the DB, so they come back with it
+export async function restoreCaveLogged(code, adminId) {
+    return await inTransaction(async (client) => {
+        const result = await client.query(
+            `UPDATE caves
+             SET cave_deleted_at = NULL
+             WHERE cave_code = $1 AND cave_deleted_at IS NOT NULL
+             RETURNING cave_id, cave_code, cave_name, cave_deleted_at`,
+            [code]
+        );
+        const cave = result.rows[0];
+        if (!cave) return undefined; // no such cave, or not deleted → rollback, no changelog row
+
+        await createChangelogEntry({ caveId: cave.cave_id, action: 'RESTORE', submittedBy: adminId }, client);
         return cave;
     });
 }

@@ -1,6 +1,5 @@
-import { createInvite, listUsers, changeUserStatus, changeUserRole, issueResetCode, revokeUserCodes } from '../services/adminService.js';
-import { addCaveImage, removeCaveImage, addCave, editCave, removeCave, uploadMap, removeMap, setThumbnail, changeBeginnerRecommendation } from '../services/caveService.js';
-
+import { createInvite, listUsers, changeUserStatus, changeUserRole, issueResetCode, revokeUserCodes, fetchStats } from '../services/adminService.js';
+import { addCaveImage, removeCaveImage, addCave, editCave, removeCave, uploadMap, removeMap, setThumbnail, changeBeginnerRecommendation, fetchAdminCaves, restoreCave } from '../services/caveService.js';
 // POST
 export async function conCreateInvite(req, res, next) {
     try {
@@ -59,6 +58,37 @@ export async function conListUsers(req, res, next) {
         res.status(200).json({
             success: true,
             data: users
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// GET /api/admin/stats  numbers for the dashboard
+export async function conGetStats(req, res, next) {
+    try {
+        const stats = await fetchStats();
+        res.status(200).json({
+            success: true,
+            data: stats // { caves, users, requests }
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// GET /api/admin/caves?status=LIVE|DELETED|ALL&search=&pageSize=&currentPage=
+export async function conListAdminCaves(req, res, next) {
+    try {
+        const { status, search, pageSize, currentPage } = req.query;
+        const { caves, totalCaves, limit, page } = await fetchAdminCaves(status, search, pageSize, currentPage);
+
+        res.status(200).json({
+            success: true,
+            data: caves, // cave_deleted_at is null for live caves
+            page: page, // the real page used, not whatever the user typed
+            totalCaves: totalCaves,
+            totalPages: Math.ceil(totalCaves / limit)
         });
     } catch(err) {
         next(err)
@@ -171,6 +201,21 @@ export async function conDeleteCave(req, res, next) {
         res.status(200).json({
             success: true,
             data: cave // cave_id, cave_code, cave_name, cave_deleted_at
+        });
+    } catch(err) {
+        next(err)
+    }
+}
+
+// PATCH /api/admin/caves/:code/restore  no body, brings a soft-deleted cave back
+export async function conRestoreCave(req, res, next) {
+    try {
+        const cave = await restoreCave(req.params.code, req.user.user_id);
+
+        console.log(`Admin ${req.user.user_username} restored cave ${cave.cave_code}`);
+        res.status(200).json({
+            success: true,
+            data: cave // cave_deleted_at is null now
         });
     } catch(err) {
         next(err)

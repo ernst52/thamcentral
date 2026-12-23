@@ -151,7 +151,7 @@ CREATE TABLE cave_changelog(
     changelog_id SERIAL PRIMARY KEY,
     changelog_cave_id INT NOT NULL REFERENCES caves(cave_id) ON DELETE CASCADE, -- caves are soft deleted, so history survives a normal delete
     changelog_request_id INT UNIQUE REFERENCES change_requests(request_id), -- NULL = admin changed the cave directly. UNIQUE = one entry per request
-    changelog_action VARCHAR(10) NOT NULL CHECK (changelog_action IN ('ADD','EDIT','DELETE')),
+    changelog_action VARCHAR(10) NOT NULL CHECK (changelog_action IN ('ADD','EDIT','DELETE','RESTORE')), -- RESTORE = admin brought back a soft-deleted cave
     changelog_changes JSONB NOT NULL DEFAULT '{}', -- {"cave_depth": {"old": 50, "new": 62}}, only the fields that changed
     changelog_images_added INT NOT NULL DEFAULT 0, -- photos published with the request, so a photo-only edit isn't an empty entry
     changelog_submitted_by INT NOT NULL REFERENCES users(user_id), -- contributor, or the admin for a direct change

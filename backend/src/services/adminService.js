@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { createUserWithInvite, createResetCode, revokeUnusedCodes, getAllUsers, getUserById, updateUserStatus, updateUserRole } from '../models/userModel.js';
+import { getAdminStats } from '../models/statsModel.js';
 
 const ROLES = ['MEMBER', 'CONTRIBUTOR', 'ADMIN'];
 const CODE_HOURS = 72; // BRL-02: invite and reset codes expire after 72 hours
@@ -31,6 +32,21 @@ export async function createInvite(username, displayName, role = 'MEMBER', admin
 // GET
 export async function listUsers() {
     return await getAllUsers();
+}
+
+// Dashboard numbers, grouped so the frontend can read stats.caves.live instead of one flat list
+export async function fetchStats() {
+    const s = await getAdminStats();
+    return {
+        caves: { live: s.caves_live, deleted: s.caves_deleted },
+        users: {
+            active: s.users_active,
+            pending: s.users_pending,
+            suspended: s.users_suspended,
+            revoked: s.users_revoked
+        },
+        requests: { pending: s.requests_pending }
+    };
 }
 
 // Shared checks for status + role changes

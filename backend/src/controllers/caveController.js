@@ -20,7 +20,7 @@ import { fetchCaveByParam, fetchCaveDetail, fetchMapCave, fetchCaveImage, fetchP
 
 export async function conGetCaveByParam(req, res, next) {
     try {
-        const { code, name, province, length_min, length_max, depth_min, depth_max, sort, order, pageSize, currentPage } = req.query; // differ from req.params req.params is for URL segments like /api/caves/:i req.query is for ?name=nigga&province=agartha
+        const { code, name, province, length_min, length_max, depth_min, depth_max, sort, order, pageSize, currentPage } = req.query; // differ from req.params req.params is for URL segments like /api/caves/:i req.query is for ?name=niga&province=agartha
         const { caves, totalCaves, limit, page } = await fetchCaveByParam(code, name, province, length_min, length_max, depth_min, depth_max, sort, order, pageSize, currentPage);
         // limit + page come clamped from the model, no need to parseInt again here
         
