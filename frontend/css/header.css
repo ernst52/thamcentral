@@ -1,0 +1,88 @@
+/* Site header on every page: the nav header.js builds, plus the login / user box */
+:root { /* Same colors as homepage.css and map.css, for pages that have no css of their own */
+    --surface:  #1a1814;   /* nav background */
+    --border:   #2a2720;   /* borders */
+    --text:     #e8e2d9;   /* primary text */
+    --muted:    #8a8278;   /* muted text */
+    --accent:   #d4a853;   /* amber/gold */
+}
+
+/* ─── NAV (same look as homepage.css) ────────────────── */
+body > nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 2rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    font-family: sans-serif;
+}
+
+body > nav > a { /* ThamCentral logo */
+    color: var(--accent);
+    font-weight: bold;
+    font-size: 2rem;
+    text-decoration: none;
+}
+
+body > nav div {
+    display: flex;
+    gap: 2rem;
+}
+
+body > nav div a {
+    color: var(--muted);
+    font-size: 1.2rem;
+    text-decoration: none;
+}
+
+body > nav div a:hover {
+    color: var(--text);
+}
+
+/* ─── USER BOX (name, Profile, Log out) ──────────────── */
+#site-user {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    white-space: nowrap; /* wrapping would make the header taller, and map.css expects a fixed height */
+}
+
+#header-name { /* long names get cut with ... */
+    max-width: 10rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text);
+}
+
+#site-user button {
+    padding: 0.4rem 0.8rem;
+    background: transparent;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    font-size: 1rem;
+    cursor: pointer;
+}
+
+#site-user button:hover {
+    background: var(--accent);
+    color: var(--surface);
+}
+
+/* ─── ICONS (lucide, version pinned: keep all three the same) ── */
+#site-user a::before,
+#site-user button::before {
+    content: '';
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-right: 0.4em;
+    vertical-align: -0.125em; /* lines the icon up with the text */
+    background: currentColor; /* icon follows the text color, hover too */
+    mask: var(--icon) center / contain no-repeat;
+}
+
+#site-user a[href="login.html"]   { --icon: url('https://unpkg.com/lucide-static@1.96.0/icons/log-in.svg'); }
+#site-user a[href="profile.html"] { --icon: url('https://unpkg.com/lucide-static@1.96.0/icons/circle-user.svg'); }
+#site-user button                 { --icon: url('https://unpkg.com/lucide-static@1.96.0/icons/log-out.svg'); }

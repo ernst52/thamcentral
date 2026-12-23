@@ -3,9 +3,29 @@
 // Goes INSIDE the page's <header>/<nav>, not a second one: page CSS styles every <header>, and map.css pins #map at the nav height
 const userBox = document.createElement('div');
 userBox.id = 'site-user';
-const nav = document.querySelector('body > header, body > nav');
-if (nav) nav.appendChild(userBox);
-else document.body.prepend(userBox); // pages with no nav yet (terms, request)
+const nav = document.querySelector('body > header, body > nav') || buildNav();
+nav.appendChild(userBox);
+
+// Pages with no nav of their own (cavepage, request, terms, trip) get the same one as the homepage
+function buildNav() {
+    const newNav = document.createElement('nav');
+
+    const logo = document.createElement('a');
+    logo.href = 'homepage.html';
+    logo.textContent = 'ThamCentral';
+
+    const links = document.createElement('div');
+    for (const [href, text] of [['map.html', 'Map'], ['trip.html', 'Trip Planner']]) {
+        const link = document.createElement('a');
+        link.href = href;
+        link.textContent = text;
+        links.appendChild(link);
+    }
+
+    newNav.append(logo, links);
+    document.body.prepend(newNav);
+    return newNav;
+}
 
 function showLoggedOut() {
     const login = document.createElement('a');
