@@ -153,7 +153,8 @@ async function loadUserRole() {
         console.log(err);
     }
 }
-loadUserRole();
+
+const roleLoaded = loadUserRole();
 
 // PROPOSE NEW CAVE (FR-06.14): button → pick mode → click the map → ADD form with coordinates filled in
 const proposeBtn = document.getElementById('propose-btn');
@@ -192,9 +193,22 @@ searchInput.addEventListener('input', () => {
     }, 300);
 });
 
+let latestLoad = 0; // number of the newest loadCaves call
+
 // Load caves 
-loadCaves();
+const caveParam = new URLSearchParams(window.location.search).get('cave'); // map.html?cave=TN0002: opened from a homepage suggestion
+if (caveParam) roleLoaded.then(() => goToCave({ cave_code: caveParam })); // wait for the role, or the popup misses the contributor links
+else {
+    activeSearch = (new URLSearchParams(window.location.search).get('search') || '').trim(); // map.html?search=chiang: opened with the homepage Search button
+    searchInput.value = activeSearch;
+    loadCaves().then(() => {
+        // Show all the results, they can be far away from the default view
+        if (activeSearch && markersByCode.size > 0) map.fitBounds(markerGroup.getBounds(), { maxZoom: 15 });
+    });
+}
+
 async function loadCaves() {
+    const loadId = ++latestLoad;
   try {
     // URL
     const url = new URL('/api/cave/map', window.location.origin);
@@ -214,6 +228,7 @@ async function loadCaves() {
     if (res.status === 403) return showTermsModal(); // terms not accepted (blocked accounts get bounced to login from there)
     if (!res.ok) throw new Error("Data not found LOL");
     const data = await res.json();
+    if (loadId !== latestLoad) return; // a newer search or filter has started, so these caves are outdated
     const caves = data.data;
 
     console.log(caves);
@@ -315,12 +330,14 @@ function buildPopup(cave) {
 
 // Load markers
 const markerGroup = L.markerClusterGroup().addTo(map); // Holds every cave marker and groups the close ones into numbered bubbles
+const markersByCode = new Map(); // cave_code -> its pin, so a search suggestion can find it
 
 function loadMarkers(caves) { 
 
     markerGroup.clearLayers(); // Remove old markers when new filter loaded
 
     const markers = [];
+    markersByCode.clear(); // forget the pins that were just removed
 
   // Load markers
   for (const cave of caves) {
@@ -330,9 +347,27 @@ function loadMarkers(caves) {
       .bindPopup(() => buildPopup(cave));
 
     markers.push(marker);
+    markersByCode.set(cave.cave_code, marker);
 
     marker.on("click", () => marker.closeTooltip()); // Make tooltip disappears when click marker
   }
 
     markerGroup.addLayers(markers); // All at once, much faster than adding thousands one by one
+}
+
+// A search suggestion was picked: show that cave, zoom to its pin and open its popup
+async function goToCave(cave) {
+    clearTimeout(searchTimer); // the search still waiting from typing is no longer needed
+    searchInput.value = cave.cave_code;
+    activeSearch = cave.cave_code;
+    await loadCaves();
+
+    const marker = markersByCode.get(cave.cave_code);
+    if (!marker) { // a length, depth or province filter hides this cave, so open its page instead
+        window.location.href = `/pages_html/cavepage.html?code=${encodeURIComponent(cave.cave_code)}`;
+        return;
+    }
+
+    map.setView(marker.getLatLng(), 15, { animate: false });
+    markerGroup.zoomToShowLayer(marker, () => marker.openPopup()); // also works if the pin is inside a numbered bubble
 }

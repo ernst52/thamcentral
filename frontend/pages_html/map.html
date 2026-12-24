@@ -18,7 +18,8 @@
     <header>
         <a href="homepage.html">ThamCentral</a>
         <searchbox>
-            <input type="text" id="search-input" placeholder="Search...">
+            <input type="text" id="search-input" placeholder="Search..." autocomplete="off">
+            <ul id="search-suggestions" hidden></ul>
         </searchbox>
         <div>
             <a href="map.html">Map</a>
@@ -65,6 +66,7 @@
     <div id="map"></div>
 
     <script src="../js/termsModal.js"></script> <!-- must load BEFORE map.js, which will use showTermsModal -->
+    <script src="../js/searchSuggest.js"></script> <!-- search dropdown, must load BEFORE map.js, which will use it -->
     <script src="../js/map.js"></script>
     <script src="../js/header.js"></script>
     <script src="../js/footer.js"></script>

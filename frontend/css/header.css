@@ -136,3 +136,51 @@ body > nav div a:hover {
     opacity: 0.4;
     cursor: not-allowed;
 }
+
+/* ─── SEARCH SUGGESTIONS (map, homepage) ─────────────── */
+:has(> #search-suggestions) { /* the search box: the list is placed relative to it */
+    position: relative;
+}
+
+#search-suggestions { /* no "display" here, it would override the hidden attribute */
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 1001; /* above the map and its filter buttons (1000) */
+    max-height: 60vh;
+    overflow-y: auto;
+    margin: 5px 0 0;
+    padding: 0;
+    list-style: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+}
+
+#search-suggestions button {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.5rem 1rem;
+    background: transparent;
+    border: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+#search-suggestions button:hover,
+#search-suggestions button:focus-visible {
+    background: var(--border);
+}
+
+#search-suggestions img {
+    width: 64px;
+    height: 48px;
+    object-fit: cover; /* crops instead of stretching */
+    border-radius: 4px;
+}

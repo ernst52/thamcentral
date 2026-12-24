@@ -27,7 +27,8 @@
 
     <!-- Search Bar -->
     <div>
-        <input type="text" id="search-input" placeholder="Search...">
+        <input type="text" id="search-input" placeholder="Search..." autocomplete="off">
+        <ul id="search-suggestions" hidden></ul>
         <button id="search-btn">Search</button>
     </div>
 
@@ -46,6 +47,8 @@
     </div>
     <div id="overlay"></div>
 
+<script src="../js/termsModal.js"></script>
+<script src="../js/searchSuggest.js"></script>
 <script src="../js/homepage.js"></script>
 <script src="../js/header.js"></script>
 <script src="../js/footer.js"></script>

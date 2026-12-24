@@ -114,6 +114,11 @@ div:has(#search-input) { /* Select the parent <div> that has child element with 
     background-color: white;
 }
 
+div > #search-suggestions { /* "div >" makes it win over header.css, which loads later */
+    max-width: 700px;
+    margin: 0 auto; /* centered under the search box */
+}
+
 /* ─── OVERLAY ────────────────────────────────────────── */
 #overlay {
     position: fixed;

@@ -35,7 +35,7 @@ async function showTermsModal() {
             const res = await fetch('/api/terms/accept', { method: 'POST', credentials: 'include' });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Could not accept terms');
-
+            sessionStorage.setItem('searchText', document.getElementById('search-input')?.value || ''); // The reload empties the search box, so searchSuggest.js puts this back. Pages without a search box save ''
             window.location.reload(); // same page again, now the API lets its data through
         } catch (err) {
             message.textContent = err.message;
