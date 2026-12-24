@@ -148,7 +148,8 @@ async function loadUserRole() {
         const res = await fetch('/api/auth/me', { credentials: "include" });
         if (!res.ok) return; // loadCaves already handles 401/403 redirects, links just stay hidden
         userRole = (await res.json()).data.user_role;
-        if (userRole === 'CONTRIBUTOR') document.getElementById('propose-btn').hidden = false; // FR-06.14
+        if (userRole === 'ADMIN') proposeBtn.textContent = 'Add new cave'; // admins add it directly, no request
+        if (userRole === 'CONTRIBUTOR' || userRole === 'ADMIN') proposeBtn.hidden = false; // FR-06.14
     } catch (err) {
         console.log(err);
     }
@@ -286,6 +287,45 @@ function buildRequestLinks(cave) {
     return box;
 }
 
+// Admins change caves directly, no request needed
+function buildAdminActions(cave) {
+    const box = document.createElement('div');
+    
+    const edit = document.createElement('a');
+    edit.href = `/pages_html/request.html?type=EDIT&code=${encodeURIComponent(cave.cave_code)}`;
+    edit.textContent = 'Edit cave';
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.textContent = 'Delete cave';
+    deleteBtn.addEventListener('click', async () => {
+        if (!confirm(`Delete ${cave.cave_code} ${cave.cave_name}? It will disappear for everyone.`)) return;
+
+        deleteBtn.disabled = true; // no double delete from a double click
+        try {
+            const res = await fetch(`/api/admin/caves/${encodeURIComponent(cave.cave_code)}`, {
+                method: 'DELETE',
+                credentials: "include",
+            });
+            if (res.status === 401) return window.location.href = 'login.html';
+            if (!res.ok) {
+                const data = await res.json();
+                alert(data.error || 'Cave could not be deleted.');
+                return;
+            }
+            await loadCaves(); // reload the pins, the deleted one is gone
+        } catch (err) {
+            console.log(err);
+            alert('Something went wrong. Try again later.');
+        } finally {
+            deleteBtn.disabled = false;
+        }
+    });
+
+    box.append(edit, ' | ', deleteBtn);
+    return box;
+}
+
 const DEFAULT_CAVE_IMAGE = '/images/default-cave.svg';
 
 // Cave photo for the popup, or the default drawing if the cave has none
@@ -334,6 +374,7 @@ function buildPopup(cave) {
     box.appendChild(planTrip);
 
     if (userRole === 'CONTRIBUTOR') box.appendChild(buildRequestLinks(cave));
+    if (userRole === 'ADMIN') box.appendChild(buildAdminActions(cave));
     return box;
 }
 

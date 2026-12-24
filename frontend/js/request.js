@@ -12,6 +12,7 @@ const fieldInputs = caveFields.querySelectorAll('[name]');
 
 // Form values as they were when the page loaded. Step 4 compares against these, so EDIT only sends what changed
 let originalValues = {};
+let isAdmin = false; // set in initPage. Admins save directly, contributors send a request
 
 function showMessage(text) {
     message.textContent = text; // textContent: API error messages are shown as plain text
@@ -87,6 +88,20 @@ function setupPage(cave) {
 
     document.getElementById('request-intro').textContent =
         'An admin checks every request before anything changes on the cave.';
+        
+    if (isAdmin) { // saves directly, so nothing about requests or reviews
+        title.textContent = type === 'ADD' ? 'Add a new cave' : `Edit cave: ${caveLabel}`;
+        if (type === 'ADD') {
+            document.getElementById('code-field').hidden = false;
+            form.elements.cave_code.required = true;
+        }
+        document.getElementById('request-intro').textContent = 'Changes are saved right away and added to the change history.';
+        document.getElementById('photo-fields').hidden = true;
+        document.getElementById('request-reason').closest('label').hidden = true;
+        document.getElementById('submit-btn').textContent = 'Save changes';
+        form.elements.cave_name.required = true;
+    }
+
     if (code) document.getElementById('back-link').href = `cavepage.html?code=${encodeURIComponent(code)}`;
 
     originalValues = readFormValues(); // AFTER filling, so untouched fields count as "not changed"
@@ -164,8 +179,38 @@ async function uploadPhotos(requestId, files) {
     return failed;
 }
 
+// Admin save: POST /api/admin/caves (ADD) or PATCH /api/admin/caves/:code (EDIT, only the changed fields). Opens the cave page when saved
+async function saveCave() {
+    const data = buildRequestData();
+    if (Object.keys(data).length === 0) return showMessage('Nothing changed yet. Edit a field first.');
+
+    const submitBtn = document.getElementById('submit-btn');
+    submitBtn.disabled = true; // no double save from a double click
+    showMessage('Saving...');
+    try {
+        const isAdd = type === 'ADD';
+        const res = await fetch(isAdd ? '/api/admin/caves' : `/api/admin/caves/${encodeURIComponent(code)}`, {
+            method: isAdd ? 'POST' : 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        if (res.status === 401) return window.location.href = 'login.html';
+        const result = await res.json();
+        if (!res.ok) { // 400 Joi message, 403 not an admin, 404 cave gone, 409 code already used
+            return showMessage(result.error || 'Cave could not be saved.');
+        }
+        window.location.href = `cavepage.html?code=${encodeURIComponent(result.data.cave_code)}`; // from the server: it uppercases a new code
+    } catch (err) {
+        console.error(err);
+        showMessage('Something went wrong. Try again later.');
+    } finally {
+        submitBtn.disabled = false;
+    }
+}
+
 form.addEventListener('submit', async (e) => {
     e.preventDefault(); // no page reload
+    if (isAdmin) return saveCave(); // straight to the cave, no request
     const submitBtn = document.getElementById('submit-btn');
 
     const body = { request_type: type };
@@ -216,11 +261,12 @@ async function initPage() {
         const meRes = await fetch('/api/auth/me');
         if (meRes.status === 401) return window.location.href = 'login.html';
         if (!meRes.ok) return blockPage('Could not check your account. Try again later.');
-        
+
         const user = (await meRes.json()).data;
         const role = user.user_role;
-        if (role === 'ADMIN') return blockPage('Admins edit caves directly, requests are for contributors.');
-        if (role !== 'CONTRIBUTOR') return blockPage('Only contributors can suggest changes. Ask an admin if you want to help.');
+         isAdmin = role === 'ADMIN';
+        if (isAdmin && type === 'DELETE') return blockPage('Admins delete caves directly: use the cave popup on the map.');
+        if (!isAdmin && role !== 'CONTRIBUTOR') return blockPage('Only contributors can suggest changes. Ask an admin if you want to help.');
         if (!user.terms_accepted) return showTermsModal(); // now, not after filling in the whole form
 
         // EDIT + DELETE need the cave as it is now

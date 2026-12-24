@@ -17,6 +17,8 @@
         <fieldset id="cave-fields">
             <legend>Cave details</legend>
             <p id="edit-hint" hidden>Change only what is wrong or new. Untouched fields are not sent.</p>
+                        <!-- Admin ADD only, shown by request.js. The code can't be changed later -->
+            <label id="code-field" hidden>Cave code * <input name="cave_code" maxlength="10"> (letters, digits or -)<br></label>
 
             <label>Name * <input name="cave_name" maxlength="50"></label><br>
             <!-- Fixed list only, request.js adds the 77 options from provinces.js. Server checks the same list -->
