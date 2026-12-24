@@ -159,12 +159,14 @@ const roleLoaded = loadUserRole();
 // PROPOSE NEW CAVE (FR-06.14): button → pick mode → click the map → ADD form with coordinates filled in
 const proposeBtn = document.getElementById('propose-btn');
 const proposeHint = document.getElementById('propose-hint');
+const proposeCoords = document.getElementById('propose-coords');
 let picking = false;
 
 function setPicking(on) {
     picking = on;
     proposeBtn.hidden = on;  // button ↔ hint swap
     proposeHint.hidden = !on;
+    proposeCoords.textContent = ''; // no old numbers from the last time
     map.getContainer().style.cursor = on ? 'crosshair' : ''; // shows you're choosing a spot, not dragging
 }
 
@@ -179,6 +181,13 @@ map.on('click', (e) => {
     const { lat, lng } = e.latlng.wrap(); // wrap(): longitude stays in -180..180 even after panning around the world
     window.location.href =
         `/pages_html/request.html?type=ADD&lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}`; // 6 decimals ≈ 10 cm, plenty
+});
+
+// Live coordinates under the cursor while picking a spot
+map.on('mousemove', (e) => {
+    if (!picking) return;
+    const { lat, lng } = e.latlng.wrap(); // same wrap and decimals as the click, so the form gets what is shown here
+    proposeCoords.textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
 });
 
 // Search box: name OR code (FR-02)
