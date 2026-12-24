@@ -87,3 +87,52 @@ body > nav div a:hover {
 #site-user a[href="activate.html"] { --icon: url('https://unpkg.com/lucide-static@1.96.0/icons/key-round.svg'); }
 #site-user a[href="profile.html"] { --icon: url('https://unpkg.com/lucide-static@1.96.0/icons/circle-user.svg'); }
 #site-user button                 { --icon: url('https://unpkg.com/lucide-static@1.96.0/icons/log-out.svg'); }
+
+/* ─── TERMS POPUP (termsModal.js) ────────────────────── */
+#terms-modal {
+    width: min(40rem, 90vw);
+    margin: auto; /* centers it, map.css resets margins to 0 */
+    padding: 1.5rem;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-family: sans-serif;
+}
+
+#terms-modal::backdrop { /* the page behind it */
+    background: rgba(0, 0, 0, 0.7);
+}
+
+#terms-modal h2 {
+    color: var(--accent);
+}
+
+#terms-modal-content {
+    max-height: 50vh; /* long terms scroll in here, Accept stays on screen */
+    overflow-y: auto;
+    margin: 1rem 0;
+    white-space: pre-line; /* keeps the line breaks from the database */
+    line-height: 1.5;
+}
+
+#terms-modal label {
+    display: block;
+    margin-bottom: 1rem;
+    cursor: pointer;
+}
+
+#terms-modal button {
+    padding: 0.5rem 1.2rem;
+    background: var(--accent);
+    color: var(--surface);
+    border: none;
+    border-radius: 6px;
+    font-size: 1rem;
+    cursor: pointer;
+}
+
+#terms-modal button:disabled { /* box not ticked yet */
+    opacity: 0.4;
+    cursor: not-allowed;
+}

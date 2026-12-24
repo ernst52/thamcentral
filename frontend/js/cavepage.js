@@ -209,7 +209,7 @@ async function loadCave() {
     try {
         const res = await fetch(`/api/cave/${encodeURIComponent(code)}`);
         if (res.status === 401) return window.location.href = 'login.html'; // not logged in
-        if (res.status === 403) return window.location.href = 'terms.html'; // terms not accepted (blocked accounts get bounced to login from there)
+        if (res.status === 403) return showTermsModal(); // terms not accepted (blocked accounts get bounced to login from there)
         if (!res.ok) throw new Error('Cave not found');
         const data = await res.json();
 

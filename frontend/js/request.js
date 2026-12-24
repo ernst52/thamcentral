@@ -216,16 +216,19 @@ async function initPage() {
         const meRes = await fetch('/api/auth/me');
         if (meRes.status === 401) return window.location.href = 'login.html';
         if (!meRes.ok) return blockPage('Could not check your account. Try again later.');
-        const role = (await meRes.json()).data.user_role;
+        
+        const user = (await meRes.json()).data;
+        const role = user.user_role;
         if (role === 'ADMIN') return blockPage('Admins edit caves directly, requests are for contributors.');
         if (role !== 'CONTRIBUTOR') return blockPage('Only contributors can suggest changes. Ask an admin if you want to help.');
+        if (!user.terms_accepted) return showTermsModal(); // now, not after filling in the whole form
 
         // EDIT + DELETE need the cave as it is now
         let cave = null;
         if (type !== 'ADD') {
             const caveRes = await fetch(`/api/cave/${encodeURIComponent(code)}`);
             if (caveRes.status === 401) return window.location.href = 'login.html';
-            if (caveRes.status === 403) return window.location.href = 'terms.html';
+            if (caveRes.status === 403) return showTermsModal();
             if (!caveRes.ok) return blockPage('Cave not found. It may have been removed.');
             cave = (await caveRes.json()).data;
         }
