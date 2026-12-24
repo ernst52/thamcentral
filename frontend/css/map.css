@@ -106,4 +106,14 @@ header div a:hover {
     bottom: 0;
     left: 0;
     right: 0;
+}   
+
+/* POPUP */
+.popup-thumbnail {
+    display: block;
+    width: 240px;
+    height: 135px; /* fixed, so the popup has its full size before the photo loads */
+    margin: 5px 0;
+    object-fit: cover; /* crops instead of stretching */
+    border-radius: 4px;
 }

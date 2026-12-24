@@ -262,6 +262,23 @@ function buildRequestLinks(cave) {
     return box;
 }
 
+const DEFAULT_CAVE_IMAGE = '/images/default-cave.svg';
+
+// Cave photo for the popup, or the default drawing if the cave has none
+function buildThumbnail(cave) {
+    const img = document.createElement('img');
+    img.className = 'popup-thumbnail';
+    img.alt = cave.thumbnail_image_id ? `Photo of ${cave.cave_name}` : 'No photo yet';
+    img.addEventListener('error', () => {
+        img.src = DEFAULT_CAVE_IMAGE;
+        img.alt = 'Photo could not be loaded';
+    }, { once: true }); // once: no endless loop if the default image fails too
+    img.src = cave.thumbnail_image_id
+        ? `/api/cave/images/${cave.thumbnail_image_id}`
+        : DEFAULT_CAVE_IMAGE;
+    return img;
+}
+
 function buildPopup(cave) {
     const box = document.createElement('div');
 
@@ -271,6 +288,7 @@ function buildPopup(cave) {
     title.textContent = `${cave.cave_code} ${cave.cave_name}`;
     link.appendChild(title);
     box.append(link, document.createElement('br'));
+    box.appendChild(buildThumbnail(cave));
 
     const isWarning = cave.cave_land_status !== 'OPEN';
     addLine(box, [cave.cave_locality, cave.cave_province].filter(Boolean).join(', ') || 'Location not recorded');
@@ -278,6 +296,7 @@ function buildPopup(cave) {
     addLine(box, `Exploration status: ${cave.cave_exploration_status ?? 'Unknown'}`);
     addLine(box, `Perspect: ${cave.cave_perspect ?? 'Unknown'}`);
     addLine(box, `Difficulty: ${cave.cave_difficulty ?? 'Not recorded'}`);
+    if (cave.cave_tags?.length) addLine(box, `Tags: ${cave.cave_tags.join(', ')}`);
     addLine(box, `Length: ${sizeText(cave.cave_length)}`);
     addLine(box, `Depth: ${sizeText(cave.cave_depth)}`);
     box.append(`Coordinates: ${cave.cave_latitude}, ${cave.cave_longitude}`);
