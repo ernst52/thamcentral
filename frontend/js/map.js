@@ -295,23 +295,25 @@ function buildPopup(cave) {
 }
 
 // Load markers
-let markers = []; // Keep track of markers, so when the loadCaves got called again, it'll knew the previous loaded markers setting and know who to delete
+const markerGroup = L.markerClusterGroup().addTo(map); // Holds every cave marker and groups the close ones into numbered bubbles
 
 function loadMarkers(caves) { 
 
-    markers.forEach(m => m.remove()); // Remove old markers when new filter loaded. THIS ONLY REMOVES FROM MAP DOESN'T INCLUDE ARRAY
-    markers = []; // This is the real remove! I clears array 
+    markerGroup.clearLayers(); // Remove old markers when new filter loaded
+
+    const markers = [];
 
   // Load markers
   for (const cave of caves) {
     // Marker
     const marker = L.marker([cave.cave_latitude, cave.cave_longitude])
       .bindTooltip(() => buildTooltip(cave), { permanent: false, sticky: false }) // function = built only when shown
-      .bindPopup(() => buildPopup(cave))
-      .addTo(map);
+      .bindPopup(() => buildPopup(cave));
 
     markers.push(marker);
 
     marker.on("click", () => marker.closeTooltip()); // Make tooltip disappears when click marker
   }
+
+    markerGroup.addLayers(markers); // All at once, much faster than adding thousands one by one
 }
