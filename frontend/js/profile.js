@@ -22,8 +22,7 @@ function showProfile(profile) {
     username = profile.user_username;
     document.getElementById('profile-username').textContent = username;
 
-    const { total_visits, total_caves } = profile.visit_stats;
-    document.getElementById('profile-stats').textContent = `Logged visits: ${total_visits}, different caves: ${total_caves}`;
+    showVisitStats(profile.visit_stats);
 
     form.elements.user_display_name.value = profile.user_display_name || '';
     form.elements.user_bio.value = profile.user_bio || '';
@@ -178,6 +177,104 @@ avatarDeleteBtn.addEventListener('click', () => {
     changeAvatar({ method: 'DELETE' }, 'Picture removed.');
 });
 
+// FAVORITES
+function buildCaveLink(cave) {
+    const link = document.createElement('a');
+    link.href = `cavepage.html?code=${encodeURIComponent(cave.cave_code)}`;
+    link.textContent = `${cave.cave_code} - ${cave.cave_name}`; // textContent: cave names come from users
+    return link;
+}
+
+// No 401/403 handling here: initPage runs at the same time and already sends the user to login or the terms
+async function loadFavorites() {
+    const favoritesMessage = document.getElementById('favorites-message');
+    try {
+        const res = await fetch('/api/users/me/favorites');
+        if (!res.ok) return favoritesMessage.textContent = 'Could not load your favorites.';
+
+        const favorites = (await res.json()).data; // newest first
+        favoritesMessage.textContent = favorites.length ? '' : 'No favorite caves yet.';
+        for (const cave of favorites) {
+            const li = document.createElement('li');
+            li.append(buildCaveLink(cave));
+            if (cave.cave_province) li.append(`, ${cave.cave_province}`);
+            document.getElementById('favorites-list').appendChild(li);
+        }
+    } catch (err) {
+        console.error(err);
+        favoritesMessage.textContent = 'Could not load your favorites.';
+    }
+}
+
+// VISITS
+const visitsMessage = document.getElementById('visits-message');
+visitsMessage.tabIndex = -1; // lets the script move the focus here after a delete
+
+function showVisitStats({ total_visits, total_caves }) {
+    document.getElementById('profile-stats').textContent = `Logged visits: ${total_visits}, different caves: ${total_caves}`;
+}
+
+function buildVisitRow(visit) {
+    const li = document.createElement('li');
+    const date = new Date(visit.visit_date).toLocaleDateString('en-GB', { dateStyle: 'medium', timeZone: 'UTC' }); // UTC: a date without a time must not shift to another day
+    const cave = visit.cave_is_deleted ? `${visit.cave_code} - ${visit.cave_name} (no longer listed)` : buildCaveLink(visit); // a deleted cave has no page to link to
+    li.append(`${date}: `, cave);
+
+    if (visit.visit_note) {
+        const note = document.createElement('p');
+        note.textContent = visit.visit_note;
+        li.append(note);
+    }
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.textContent = 'Delete visit';
+    deleteBtn.setAttribute('aria-label', `Delete visit to ${visit.cave_name} on ${date}`); // every row has the same button text
+    deleteBtn.addEventListener('click', () => deleteVisit(visit.visit_id, li, deleteBtn));
+    li.append(' ', deleteBtn);
+    return li;
+}
+
+async function deleteVisit(visitId, li, deleteBtn) {
+    if (!confirm('Delete this visit? This cannot be undone.')) return;
+
+    deleteBtn.disabled = true; // no double click
+    try {
+        const res = await fetch(`/api/users/me/visits/${visitId}`, { method: 'DELETE' });
+        if (res.status === 401) return window.location.href = 'login.html';
+        if (res.status === 403) return showTermsModal(); // new terms were published while the page was open
+        if (!res.ok) {
+            const data = await res.json();
+            return visitsMessage.textContent = data.error || 'The visit could not be deleted.';
+        }
+
+        li.remove();
+        await loadVisits('Visit deleted.');
+        visitsMessage.focus(); // the focused button is gone, so keyboard users need a new place
+    } catch (err) {
+        console.error(err);
+        visitsMessage.textContent = 'Something went wrong. Try again later.';
+    } finally {
+        deleteBtn.disabled = false;
+    }
+}
+
+// No 401/403 handling here, same reason as loadFavorites
+async function loadVisits(doneText = '') {
+    try {
+        const res = await fetch('/api/users/me/visits');
+        if (!res.ok) return visitsMessage.textContent = 'Could not load your visits.';
+
+        const visits = (await res.json()).data; // newest trip first
+        document.getElementById('visits-list').replaceChildren(...visits.map(buildVisitRow));
+        visitsMessage.textContent = visits.length ? doneText : 'No visits logged yet.';
+        showVisitStats({ total_visits: visits.length, total_caves: new Set(visits.map(visit => visit.cave_code)).size }); // the list holds every visit, so the totals can be counted here
+    } catch (err) {
+        console.error(err);
+        visitsMessage.textContent = 'Could not load your visits.';
+    }
+}
+
 async function initPage() {
     try {
         const res = await fetch('/api/users/me');
@@ -196,3 +293,5 @@ async function initPage() {
 }
 
 initPage();
+loadFavorites();
+loadVisits();

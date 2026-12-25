@@ -135,6 +135,13 @@ function changeValue(value) {
     return Array.isArray(value) ? value.join(', ') : String(value);
 }
 
+function buildUserLink(username) {
+    const link = document.createElement('a');
+    link.href = `user.html?username=${encodeURIComponent(username)}`;
+    link.textContent = username;
+    return link;
+}
+
 // Change history (FR-06.08, .10): when, what, who sent it, who approved it. textContent only, the values are user input
 function showChangelog(entries) {
     const list = document.getElementById('cave-changelog');
@@ -148,10 +155,12 @@ function showChangelog(entries) {
     for (const entry of entries) {
         const li = document.createElement('li');
         const when = new Date(entry.changelog_created_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
-        const who = entry.approved_by
-            ? `by ${entry.submitted_by}, approved by ${entry.approved_by}`
-            : `by admin ${entry.submitted_by} (direct change)`; // no approver = admin changed it without a request
-        li.textContent = `${when}, ${entry.changelog_action} ${who}`;
+        li.append(`${when}, ${entry.changelog_action} by `);
+        if (entry.approved_by) {
+            li.append(buildUserLink(entry.submitted_by), ', approved by ', buildUserLink(entry.approved_by));
+        } else {
+            li.append('admin ', buildUserLink(entry.submitted_by), ' (direct change)'); // no approver = admin changed it without a request
+        }
 
         // One line per changed field, plus photos / delete notes
         const details = document.createElement('ul');
@@ -211,7 +220,97 @@ function showCave(cave) {
     const planTripLink = document.getElementById('plan-trip-link');
     planTripLink.href = `trip.html?code=${encodeURIComponent(cave.cave_code)}`;
     planTripLink.hidden = false;
+
+    showFavorite(cave.is_favorite);
+    showVisitTotals(cave.visits);
 }
+
+// FAVORITE
+const favoriteBtn = document.getElementById('favorite-btn');
+let isFavorite = false; // set once the cave has loaded
+
+function showFavorite(value) {
+    isFavorite = value;
+    favoriteBtn.textContent = isFavorite ? 'Remove from favorites' : 'Add to favorites';
+    favoriteBtn.hidden = false;
+}
+
+favoriteBtn.addEventListener('click', async () => {
+    const message = document.getElementById('favorite-message');
+    favoriteBtn.disabled = true; // one change at a time
+    message.textContent = '';
+    try {
+        const res = await fetch(`/api/users/me/favorites/${encodeURIComponent(code)}`, { method: isFavorite ? 'DELETE' : 'POST' });
+        if (res.status === 401) return window.location.href = 'login.html';
+        if (res.status === 403) return showTermsModal(); // new terms were published while the page was open
+
+        const data = await res.json();
+        if (!res.ok) return message.textContent = data.error || 'Your favorites could not be changed.';
+
+        showFavorite(data.data.is_favorite);
+    } catch (err) {
+        console.error(err);
+        message.textContent = 'Something went wrong. Try again later.';
+    } finally {
+        favoriteBtn.disabled = false;
+    }
+});
+
+// VISITS
+const visitForm = document.getElementById('visit-form');
+visitForm.elements.visit_date.max = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }); // today in Thailand as YYYY-MM-DD, same rule as the server
+
+function showVisitTotals({ total_visits, total_visitors }) {
+    document.getElementById('visit-totals').textContent = `Logged visits: ${total_visits}, different visitors: ${total_visitors}`;
+    document.getElementById('visit-section').hidden = false;
+}
+
+// Own try/catch: the visit is already saved, so a failure here must not look like a failed save
+async function reloadVisitTotals() {
+    try {
+        const res = await fetch(`/api/cave/${encodeURIComponent(code)}`);
+        if (res.ok) showVisitTotals((await res.json()).data.visits);
+    } catch (err) {
+        console.error(err); // the old totals stay until the next page load
+    }
+}
+
+visitForm.addEventListener('submit', async (e) => {
+    e.preventDefault(); // no page reload, and the note never ends up in the URL
+    const saveBtn = document.getElementById('visit-save-btn');
+    const message = document.getElementById('visit-message');
+
+    saveBtn.disabled = true; // a double click would log the visit twice
+    message.textContent = 'Saving...';
+    try {
+        const res = await fetch('/api/users/me/visits', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                cave_code: code,
+                visit_date: visitForm.elements.visit_date.value,
+                visit_note: visitForm.elements.visit_note.value
+            })
+        });
+        if (res.status === 401) return window.location.href = 'login.html';
+        if (res.status === 403) {
+            message.textContent = '';
+            return showTermsModal(); // new terms were published while the page was open
+        }
+
+        const data = await res.json();
+        if (!res.ok) return message.textContent = data.error || 'Your visit could not be saved.';
+
+        visitForm.reset();
+        message.textContent = 'Visit saved.';
+        await reloadVisitTotals();
+    } catch (err) {
+        console.error(err);
+        message.textContent = 'Something went wrong. Try again later.';
+    } finally {
+        saveBtn.disabled = false;
+    }
+});
 
 async function loadCave() {
     try {

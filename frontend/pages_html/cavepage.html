@@ -25,6 +25,30 @@
 
     <!-- Trip PDF form with this cave already chosen (FR-07.12). Every member can use it. Shown by JS once the cave has loaded -->
     <p><a id="plan-trip-link" href="trip.html" hidden>Plan a trip to this cave</a></p>
+    
+    <!-- Favorite button. Every member can use it, only they see their own favorites. Shown by JS once the cave has loaded -->
+    <p>
+        <button type="button" id="favorite-btn" hidden>Add to favorites</button>
+        <span id="favorite-message" role="status"></span>
+    </p>
+    
+    <!-- Visits. Shown by JS once the cave has loaded. Everyone sees the totals, only the owner sees their dates and notes -->
+    <section id="visit-section" hidden>
+        <h3>Visits</h3>
+        <p id="visit-totals"></p>
+
+        <!-- name = the field POST /api/users/me/visits expects. The server checks everything again -->
+        <form id="visit-form">
+            <fieldset>
+                <legend>Log a visit</legend>
+                <p><label>Date * <input type="date" name="visit_date" min="1900-01-01" required></label></p>
+                <p><label>Note <textarea name="visit_note" maxlength="500" rows="3"></textarea></label></p>
+                <p>Only you can see your dates and notes. Other members only see the totals.</p>
+                <button type="submit" id="visit-save-btn">Save visit</button>
+            </fieldset>
+        </form>
+        <p id="visit-message" role="status"></p>
+    </section>
 
     <!-- Contributor actions (FR-06.12). Shown by JS to CONTRIBUTOR only, links filled with this cave's code -->
     <div id="contributor-actions" hidden>

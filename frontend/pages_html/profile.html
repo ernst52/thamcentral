@@ -41,6 +41,20 @@
             <button type="submit" id="profile-save-btn" disabled>Save</button>
         </form>
         <p id="profile-message" role="status"></p>
+
+        <!-- Private lists, only the owner ever gets them from the server. profile.js adds one row per cave or visit -->
+        <section id="favorites-section">
+            <h2>My favorite caves</h2>
+            <p id="favorites-message" role="status">Loading...</p>
+            <ul id="favorites-list"></ul>
+        </section>
+
+        <section id="visits-section">
+            <h2>My visits</h2>
+            <p>Only you can see this list. Other members only see your totals, and only if your profile is public.</p>
+            <p id="visits-message" role="status">Loading...</p>
+            <ul id="visits-list"></ul>
+        </section>
     </main>
 
 <script src="../js/header.js"></script>
