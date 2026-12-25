@@ -31,6 +31,28 @@
         <a id="suggest-edit-link" href="#">Suggest an edit</a>
         <a id="request-delete-link" href="#">Request deletion</a>
     </div>
+    
+    <!-- Admin actions. Shown by JS to ADMIN only, saved directly without a request -->
+    <div id="admin-actions" hidden>
+        <a id="admin-edit-link" href="#">Edit cave</a>
+        <button type="button" id="admin-delete-btn">Delete cave</button>
+        
+        <!-- Saved as soon as the button is clicked. Same limits as the server -->
+        <fieldset>
+            <legend>Photos (JPG/PNG/WebP, 5 MB each)</legend>
+            <input type="file" id="admin-photos" aria-label="Choose photos" accept="image/jpeg,image/png,image/webp" multiple>
+            <button type="button" id="admin-photos-btn">Upload photos</button>
+        </fieldset>
+
+        <!-- One map per cave, uploading again replaces it -->
+        <fieldset>
+            <legend>Survey map (JPG/PNG/WebP/PDF, 20 MB)</legend>
+            <input type="file" id="admin-map" aria-label="Choose a survey map" accept="image/jpeg,image/png,image/webp,application/pdf">
+            <button type="button" id="admin-map-btn">Upload map</button>
+            <button type="button" id="admin-map-remove-btn" hidden>Remove map</button>
+        </fieldset>
+        <p id="admin-message" role="status"></p>
+    </div>
 
     <h3>Details</h3>
     <dl>

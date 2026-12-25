@@ -1,5 +1,6 @@
 const params = new URLSearchParams(window.location.search);
 const code = params.get('code');
+let isAdmin = false; // set in showAdminActions, only decides which buttons are drawn
 
 // Shown when a field is empty, so the page never has blank gaps
 const EMPTY = 'Not recorded';
@@ -33,8 +34,9 @@ function showLandBanner(cave) {
 }
 
 // Images load through the protected route: the browser sends the jwt cookie with <img> on the same site (NFR-07)
-function showImages(images) {
+function showImages(images, thumbnailId) { // thumbnailId = the photo shown on the map: admin's pick, else the oldest
     const box = document.getElementById('cave-images');
+    box.textContent = ''; // runs again after an admin changes the photos, so clear the old ones
     if (images.length === 0) {
         box.textContent = 'No images yet.';
         return;
@@ -45,19 +47,25 @@ function showImages(images) {
         img.alt = `Photo of the cave (image ${image.image_id})`;
         img.loading = 'lazy'; // don't download every photo before the user scrolls to them
         img.width = 300;
-        box.appendChild(img);
+        box.appendChild(isAdmin ? buildAdminPhoto(img, image.image_id, image.image_id === thumbnailId) : img);
     }
 }
 
 // Survey map (FR-06.04). Image → shown inline, PDF → link (CSP blocks <object>/<embed>). Same protected-route rule as images
 function showMap(cave) {
     const box = document.getElementById('cave-map');
+    const credit = document.getElementById('cave-map-credit');
+    box.textContent = ''; // runs again after an admin changes the map, so clear the old one
+    credit.textContent = '';
+    credit.hidden = true;
+    document.getElementById('admin-map-remove-btn').hidden = !cave.has_map; // its parent stays hidden for everyone but admins
     if (!cave.has_map) {
         box.textContent = 'No survey map yet.';
         return;
     }
 
-    const mapUrl = `/api/cave/${encodeURIComponent(cave.cave_code)}/map`;
+    // ?v= changes with every upload, so a replaced map never shows the old picture
+    const mapUrl = `/api/cave/${encodeURIComponent(cave.cave_code)}/map?v=${encodeURIComponent(cave.cave_map_uploaded_at)}`;
 
     if (cave.cave_map_mime === 'application/pdf') {
         const link = document.createElement('a');
@@ -195,7 +203,7 @@ function showCave(cave) {
     setText('cave-history', cave.cave_history);
 
     showLandBanner(cave);
-    showImages(cave.images);
+    showImages(cave.images, cave.thumbnail_image_id);
     showMap(cave);
     showNearby(cave.nearby);
     
@@ -242,6 +250,188 @@ function showContributorActions() {
     document.getElementById('contributor-actions').hidden = false;
 }
 
+// Result or error of any admin tool on this page
+function showAdminMessage(text) {
+    document.getElementById('admin-message').textContent = text;
+}
+
+// Admins edit and delete directly, no request needed. The API checks the role too
+function showAdminActions() {
+    isAdmin = true;
+    document.getElementById('admin-edit-link').href = `request.html?type=EDIT&code=${encodeURIComponent(code)}`;
+    document.getElementById('admin-delete-btn').addEventListener('click', deleteCave);
+    document.getElementById('admin-photos-btn').addEventListener('click', uploadCavePhotos);
+    document.getElementById('admin-map-btn').addEventListener('click', uploadCaveMap);
+    document.getElementById('admin-map-remove-btn').addEventListener('click', removeCaveMap);
+    document.getElementById('admin-actions').hidden = false;
+}
+
+// Soft delete, then back to the map because this page no longer exists
+async function deleteCave() {
+    if (!confirm(`Delete cave ${code}? It will disappear for everyone.`)) return;
+
+    const deleteBtn = document.getElementById('admin-delete-btn');
+    deleteBtn.disabled = true; // no double delete from a double click
+    showAdminMessage('Deleting...');
+    try {
+        const res = await fetch(`/api/admin/caves/${encodeURIComponent(code)}`, { method: 'DELETE' });
+        if (res.status === 401) return window.location.href = 'login.html';
+        if (!res.ok) {
+            const data = await res.json();
+            return showAdminMessage(data.error || 'Cave could not be deleted.');
+        }
+        window.location.href = 'map.html';
+    } catch (err) {
+        console.error(err);
+        showAdminMessage('Something went wrong. Try again later.');
+    } finally {
+        deleteBtn.disabled = false;
+    }
+}
+
+// Draws the photos again after an admin changed them, without reloading the page
+async function reloadImages() {
+    const res = await fetch(`/api/cave/${encodeURIComponent(code)}`);
+    if (!res.ok) throw new Error('Could not reload the photos');
+    const data = await res.json();
+    showImages(data.data.images, data.data.thumbnail_image_id);
+}
+
+// One photo per call (field "image"). A refused photo doesn't stop the others
+async function uploadCavePhotos() {
+    const input = document.getElementById('admin-photos');
+    const files = [...input.files];
+    if (files.length === 0) return showAdminMessage('Choose a photo first.');
+
+    const uploadBtn = document.getElementById('admin-photos-btn');
+    uploadBtn.disabled = true; // no double upload from a double click
+    showAdminMessage('Uploading...');
+    const failed = [];
+    try {
+        for (const file of files) {
+            const formData = new FormData();
+            formData.append('image', file); // no Content-Type header: the browser sets multipart + boundary itself
+            try {
+                const res = await fetch(`/api/admin/caves/${encodeURIComponent(code)}/images`, { method: 'POST', body: formData });
+                if (res.status === 401) return window.location.href = 'login.html';
+                if (!res.ok) {
+                    const data = await res.json();
+                    failed.push(`${file.name} (${data.error})`);
+                }
+            } catch (err) {
+                console.error(err);
+                failed.push(`${file.name} (upload failed)`);
+            }
+        }
+
+        input.value = ''; // so the same photos aren't sent twice
+        const saved = files.length - failed.length;
+        showAdminMessage(`${saved} photo(s) uploaded.${failed.length ? ` Failed: ${failed.join(', ')}` : ''}`);
+        if (saved > 0) await reloadImages();
+    } catch (err) {
+        console.error(err);
+        showAdminMessage('Could not refresh the photos. Reload the page to see them.');
+    } finally {
+        uploadBtn.disabled = false;
+    }
+}
+
+// Runs one admin change on a photo, then draws the photos again
+async function changePhoto(button, url, options, doneText) {
+    button.disabled = true; // no double click
+    try {
+        const res = await fetch(url, options);
+        if (res.status === 401) return window.location.href = 'login.html';
+        if (!res.ok) {
+            const data = await res.json();
+            return showAdminMessage(data.error || 'Photo could not be changed.');
+        }
+        await reloadImages();
+        showAdminMessage(doneText);
+    } catch (err) {
+        console.error(err);
+        showAdminMessage('Something went wrong. Reload the page and check the photo.');
+    } finally {
+        button.disabled = false;
+    }
+}
+
+// One photo with its admin buttons under it
+function buildAdminPhoto(img, imageId, isThumbnail) {
+    const box = document.createElement('div');
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.textContent = 'Delete photo';
+    deleteBtn.addEventListener('click', () => {
+        if (!confirm('Delete this photo? This cannot be undone.')) return;
+        changePhoto(deleteBtn, `/api/admin/images/${imageId}`, { method: 'DELETE' }, 'Photo deleted.');
+    });
+
+    const thumbnailBtn = document.createElement('button');
+    thumbnailBtn.type = 'button';
+    thumbnailBtn.textContent = isThumbnail ? 'Current thumbnail' : 'Use as thumbnail';
+    thumbnailBtn.disabled = isThumbnail;
+    thumbnailBtn.addEventListener('click', () => {
+        changePhoto(thumbnailBtn, `/api/admin/caves/${encodeURIComponent(code)}/thumbnail`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image_id: imageId })
+        }, 'Thumbnail changed.');
+    });
+
+    box.append(img, thumbnailBtn, deleteBtn);
+
+    return box;
+}
+
+// Sends one map change (upload or remove), then draws the map again. Returns true when it was saved
+async function changeMap(options, doneText) {
+    const buttons = [document.getElementById('admin-map-btn'), document.getElementById('admin-map-remove-btn')];
+    for (const button of buttons) button.disabled = true; // no upload and remove at the same time
+    showAdminMessage('Saving...');
+    let saved = false;
+    try {
+        const caveUrl = `/api/cave/${encodeURIComponent(code)}`;
+        const res = await fetch(`/api/admin/caves/${encodeURIComponent(code)}/map`, options);
+        if (res.status === 401) return window.location.href = 'login.html';
+        if (!res.ok) {
+            const data = await res.json();
+            showAdminMessage(data.error || 'Map could not be changed.');
+            return saved;
+        }
+        saved = true;
+
+        const caveRes = await fetch(caveUrl);
+        if (!caveRes.ok) throw new Error('Could not reload the map');
+        showMap((await caveRes.json()).data);
+        showAdminMessage(doneText);
+    } catch (err) {
+        console.error(err);
+        showAdminMessage('Something went wrong. Reload the page and check the map.');
+    } finally {
+        for (const button of buttons) button.disabled = false;
+    }
+    return saved;
+}
+
+async function uploadCaveMap() {
+    const input = document.getElementById('admin-map');
+    if (input.files.length === 0) return showAdminMessage('Choose a map file first.');
+
+    const hasMap = !document.getElementById('admin-map-remove-btn').hidden;
+    if (hasMap && !confirm('Replace the current survey map? The old file is deleted and cannot be restored.')) return;
+
+    const formData = new FormData();
+    formData.append('map', input.files[0]); // the server expects the field name "map"
+    if (await changeMap({ method: 'POST', body: formData }, 'Survey map saved.')) input.value = '';
+}
+
+function removeCaveMap() {
+    if (!confirm('Remove the survey map? The file is deleted and cannot be restored.')) return;
+    changeMap({ method: 'DELETE' }, 'Survey map removed.');
+}
+
 // One /me call decides the role-based parts of the page
 // MEMBER → contributor invite (FR-05.16). CONTRIBUTOR / ADMIN → change history (FR-06.08)
 async function showRoleSections() {
@@ -257,6 +447,7 @@ async function showRoleSections() {
             showContributorActions();
             loadChangelog();
         } else if (role === 'ADMIN') {
+            showAdminActions();
             loadChangelog();
         }
     } catch (err) {
@@ -264,5 +455,4 @@ async function showRoleSections() {
     }
 }
 
-loadCave();
-showRoleSections();
+showRoleSections().then(loadCave); // role first, so the photos are drawn with the admin buttons
