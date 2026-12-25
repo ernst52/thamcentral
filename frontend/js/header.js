@@ -45,7 +45,7 @@ function showLoggedIn(user) {
     name.textContent = user.user_display_name || user.user_username;
 
     const profile = document.createElement('a');
-    profile.href = 'profile.html'; // page comes later (buddy F10), 404s until then
+    profile.href = 'profile.html';
     profile.textContent = 'Profile';
 
     const logout = document.createElement('button');

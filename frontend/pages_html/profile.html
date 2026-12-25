@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My profile - ThamCentral</title>
+    <link rel="stylesheet" href="../css/header.css">
+</head>
+<body>
+    <main>
+        <h1>My profile</h1>
+        <p>Username: <strong id="profile-username"></strong></p>
+        <p id="profile-stats"></p>
+
+        <!-- Outside the form: the picture is saved right away, not with the Save button -->
+        <section id="avatar-section">
+            <h2>Profile picture</h2>
+            <img id="avatar-img" alt="Your profile picture" width="128" height="128" hidden>
+            <p><label>Choose a picture (JPEG, PNG or WebP, max 2 MB) <input type="file" id="avatar-input" accept="image/jpeg,image/png,image/webp"></label></p>
+            <button type="button" id="avatar-delete-btn" hidden>Remove picture</button>
+            <p id="avatar-message" role="status"></p>
+        </section>
+
+        <!-- name = the field PATCH /api/users/me expects. The server checks everything again -->
+        <form id="profile-form">
+            <h2>About me</h2>
+            <p><label>Display name * <input name="user_display_name" maxlength="100" required></label></p>
+            <p><label>Bio <textarea name="user_bio" maxlength="500" rows="5"></textarea></label></p>
+
+            <!-- profile.js adds one row per contact -->
+            <fieldset>
+                <legend>Contacts (max 10)</legend>
+                <ul id="contact-list"></ul>
+                <button type="button" id="add-contact-btn">Add contact</button>
+            </fieldset>
+
+            <p><label><input type="checkbox" name="user_is_public"> Public profile</label></p>
+            <p>Public: other logged-in members see your bio, contacts and visit totals. Private: they only see your name and picture. Admins always see your full profile.</p>
+
+            <!-- Disabled until the profile has loaded, or saving would overwrite it with empty fields -->
+            <button type="submit" id="profile-save-btn" disabled>Save</button>
+        </form>
+        <p id="profile-message" role="status"></p>
+    </main>
+
+<script src="../js/header.js"></script>
+<script src="../js/termsModal.js"></script> <!-- must load BEFORE profile.js, which uses showTermsModal -->
+<script src="../js/profile.js"></script>
+<script src="../js/footer.js"></script>
+</body>
+</html>
