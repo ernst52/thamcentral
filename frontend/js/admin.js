@@ -413,6 +413,113 @@ inviteForm.addEventListener('submit', async event => {
     inviteButton.disabled = false;
 });
 
+// CAVES
+const cavesMessage = document.getElementById('caves-message');
+const cavesList = document.getElementById('caves-list');
+const cavesPage = document.getElementById('caves-page');
+const cavesPrev = document.getElementById('caves-prev');
+const cavesNext = document.getElementById('caves-next');
+
+// What the list shows now. Replaced by a new object on every search or page change
+let cavesQuery = { status: 'LIVE', search: '', currentPage: 1 };
+
+// Restore button for a deleted cave, with a line under it for errors
+function buildRestore(cave) {
+    const box = document.createElement('div');
+    const button = document.createElement('button');
+    button.textContent = 'Restore';
+    const output = document.createElement('p');
+    output.setAttribute('role', 'status');
+    box.append(button, output);
+
+    button.addEventListener('click', async () => {
+        if (!confirm(`Restore ${cave.cave_code}? It shows on the map again right away.`)) return;
+        button.disabled = true; // no double click
+        output.textContent = 'Saving...';
+        try {
+            const res = await fetch(`/api/admin/caves/${encodeURIComponent(cave.cave_code)}/restore`, { method: 'PATCH' });
+            if (res.status === 401) return window.location.href = 'login.html';
+            if (res.ok) {
+                loadStats(); // the numbers changed too
+                cavesQuery = { ...cavesQuery, currentPage: 1 }; // same search, but the last page may be gone now
+                loadCaves();
+                return;
+            }
+            output.textContent = (await res.json()).error || 'Could not restore. Try again later.';
+        } catch (err) {
+            console.error(err);
+            output.textContent = 'Something went wrong. Try again later.';
+        }
+        button.disabled = false;
+    });
+    return box;
+}
+
+// One line per cave. textContent only: cave names come from contributors
+function buildCaveItem(cave) {
+    const li = document.createElement('li');
+    const name = `${cave.cave_code} - ${cave.cave_name || 'Unnamed cave'}`;
+    const province = cave.cave_province ? `, ${cave.cave_province}` : '';
+
+    if (cave.cave_deleted_at) { // no link: the cave page can't open a deleted cave
+        const deleted = new Date(cave.cave_deleted_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+        li.textContent = `${name}${province}, deleted ${deleted}`;
+        li.appendChild(buildRestore(cave));
+    } else {
+        const link = document.createElement('a'); // edit and delete are on the cave page
+        link.href = `cavepage.html?code=${encodeURIComponent(cave.cave_code)}`;
+        link.textContent = name;
+        li.append(link, province);
+    }
+    return li;
+}
+
+async function loadCaves() {
+    const query = cavesQuery;
+    cavesMessage.textContent = 'Loading...';
+    cavesPrev.disabled = cavesNext.disabled = true; // no paging while waiting
+    try {
+        const res = await fetch(`/api/admin/caves?${new URLSearchParams(query)}`);
+        if (query !== cavesQuery) return; // searched again while waiting, the newer call fills the list
+        if (res.status === 401) return window.location.href = 'login.html';
+        if (!res.ok) return cavesMessage.textContent = 'Could not load the caves. Try again later.';
+
+        const { data: caves, page, totalCaves, totalPages } = await res.json();
+        cavesList.replaceChildren(...caves.map(buildCaveItem));
+        cavesMessage.textContent = totalCaves ? `${totalCaves} cave(s)` : 'No caves found.';
+        cavesPage.textContent = totalPages ? `Page ${page} of ${totalPages}` : '';
+        cavesPrev.disabled = page <= 1;
+        cavesNext.disabled = page >= totalPages;
+    } catch (err) {
+        console.error(err);
+        cavesMessage.textContent = 'Something went wrong. Try again later.';
+    }
+}
+
+const cavesSearch = document.getElementById('caves-search');
+const cavesStatus = document.getElementById('caves-status');
+
+// A new search or filter always starts at page 1
+function searchCaves() {
+    cavesQuery = { status: cavesStatus.value, search: cavesSearch.value.trim(), currentPage: 1 };
+    loadCaves();
+}
+
+// Keeps the search that is on screen, even if other text was typed since. step = 1 or -1
+function changeCavesPage(step) {
+    cavesQuery = { ...cavesQuery, currentPage: cavesQuery.currentPage + step };
+    loadCaves();
+}
+
+document.getElementById('caves-form').addEventListener('submit', event => {
+    event.preventDefault();
+    searchCaves();
+});
+cavesStatus.addEventListener('change', searchCaves);
+cavesPrev.addEventListener('click', () => changeCavesPage(-1));
+cavesNext.addEventListener('click', () => changeCavesPage(1));
+
 loadStats();
 loadRequests();
 loadUsers();
+searchCaves(); // not loadCaves: Firefox can keep the old filter after a reload, so read the form

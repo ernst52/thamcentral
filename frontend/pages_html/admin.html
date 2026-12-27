@@ -55,6 +55,28 @@
                 <p id="users-message" role="status">Loading...</p>
                 <ul id="users-list"></ul>
             </section>
+                        
+            <section id="caves-section">
+                <h2>Caves</h2>
+                <form id="caves-form" role="search">
+                    <label>Name or code
+                        <input type="search" id="caves-search" maxlength="100" autocomplete="off">
+                    </label>
+                    <label>Show
+                        <select id="caves-status">
+                            <option value="LIVE">Live</option>
+                            <option value="DELETED">Deleted</option>
+                            <option value="ALL">All</option>
+                        </select>
+                    </label>
+                    <button>Search</button>
+                </form>
+                <p id="caves-message" role="status"></p>
+                <ul id="caves-list"></ul>
+                <button type="button" id="caves-prev" disabled>Previous</button>
+                <span id="caves-page"></span>
+                <button type="button" id="caves-next" disabled>Next</button>
+            </section>
         </div>
     </main>
 
