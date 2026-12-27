@@ -227,5 +227,192 @@ async function loadRequests() {
 
 requestsStatus.addEventListener('change', loadRequests);
 
+// USERS
+const usersMessage = document.getElementById('users-message');
+const usersList = document.getElementById('users-list');
+
+// Changes one user. action = 'status' or 'role'. output = where an error is shown
+async function sendUserChange(userId, action, body, button, output) {
+    button.disabled = true; // no double click
+    output.textContent = 'Saving...';
+    try {
+        const res = await fetch(`/api/admin/users/${userId}/${action}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        if (res.status === 401) return window.location.href = 'login.html';
+        if (res.ok) {
+            loadStats(); // the numbers changed too
+            loadUsers();
+            return;
+        }
+        output.textContent = (await res.json()).error || 'Could not save. Try again later.';
+    } catch (err) {
+        console.error(err);
+        output.textContent = 'Something went wrong. Try again later.';
+    }
+    button.disabled = false;
+}
+
+// For codes: shows the result under the user and does NOT reload the list, that would wipe the code.
+// doneText = function that turns the server's data into the text to show
+async function sendCodeAction(userId, method, action, button, output, doneText) {
+    button.disabled = true; // no double click
+    output.textContent = 'Saving...';
+    try {
+        const res = await fetch(`/api/admin/users/${userId}/${action}`, { method });
+        if (res.status === 401) return window.location.href = 'login.html';
+
+        const answer = await res.json();
+        output.textContent = res.ok ? doneText(answer.data) : answer.error || 'Could not save. Try again later.';
+    } catch (err) {
+        console.error(err);
+        output.textContent = 'Something went wrong. Try again later.';
+    }
+    button.disabled = false;
+}
+
+function buildUserActions(user) {
+    const actions = document.createElement('div');
+    const output = document.createElement('p');
+    output.setAttribute('role', 'status');
+
+    function addStatusButton(text, status, question) {
+        const button = document.createElement('button');
+        button.textContent = text;
+        button.addEventListener('click', () => {
+            if (!confirm(question)) return;
+            sendUserChange(user.user_id, 'status', { status }, button, output);
+        });
+        actions.appendChild(button);
+    }
+
+    const name = user.user_username;
+    if (user.user_status === 'ACTIVE') addStatusButton('Suspend', 'SUSPENDED', `Suspend ${name}? They can't use the site until you reactivate them.`);
+    if (user.user_status === 'SUSPENDED') addStatusButton('Reactivate', 'ACTIVE', `Reactivate ${name}?`);
+    addStatusButton('Revoke account', 'REVOKED', `Revoke ${name} permanently? This can't be undone.`);
+
+    const roleLabel = document.createElement('label');
+    roleLabel.textContent = ' Role ';
+    const roleSelect = document.createElement('select');
+    for (const role of ['MEMBER', 'CONTRIBUTOR', 'ADMIN']) { // same list as the server
+        roleSelect.add(new Option(role, role, false, role === user.user_role));
+    }
+    roleLabel.appendChild(roleSelect);
+
+    const roleButton = document.createElement('button');
+    roleButton.textContent = 'Change role';
+    roleButton.addEventListener('click', () => {
+        const role = roleSelect.value;
+        if (role === user.user_role) return output.textContent = `${name} is already ${role}.`;
+        if (!confirm(`Change ${name} from ${user.user_role} to ${role}?`)) return;
+        sendUserChange(user.user_id, 'role', { role }, roleButton, output);
+    });
+    actions.append(roleLabel, roleButton);
+
+    if (user.user_status === 'ACTIVE') { // pending users still have their invite code
+        const resetButton = document.createElement('button');
+        resetButton.textContent = 'Create reset code';
+        resetButton.addEventListener('click', () => {
+            if (!confirm(`Create a password reset code for ${name}? Their older unused codes stop working.`)) return;
+            sendCodeAction(user.user_id, 'POST', 'reset-code', resetButton, output,
+                data => codeText('reset.html', data.username, data.resetCode, data.expiresAt));
+        });
+        actions.appendChild(resetButton);
+    }
+
+    const codesButton = document.createElement('button');
+    codesButton.textContent = 'Revoke unused codes';
+    codesButton.addEventListener('click', () => {
+        const question = user.user_status === 'PENDING'
+            ? `Revoke the invite code of ${name}? They can't activate this account anymore, and it can't get a new invite code.`
+            : `Revoke all unused codes of ${name}?`;
+        if (!confirm(question)) return;
+        sendCodeAction(user.user_id, 'PATCH', 'codes/revoke', codesButton, output,
+            data => `Revoked ${data.revoked.length} code(s) of ${data.username}.`);
+    });
+    actions.appendChild(codesButton);
+
+    actions.appendChild(output);
+    return actions;
+}
+
+// One line per user. textContent only: display names are typed by users
+function buildUserItem(user) {
+    const li = document.createElement('li');
+    const joined = new Date(user.user_created_at).toLocaleDateString('en-GB', { dateStyle: 'medium' });
+    const name = user.user_display_name ? `${user.user_username} (${user.user_display_name})` : user.user_username;
+
+    const summary = document.createElement('p');
+    summary.textContent = `${name}, ${user.user_role}, ${user.user_status}, created ${joined}`;
+    li.appendChild(summary);
+    if (user.user_status !== 'REVOKED') li.appendChild(buildUserActions(user)); // revoked is permanent
+    return li;
+}
+
+async function loadUsers() {
+    usersMessage.textContent = 'Loading...';
+    try {
+        const res = await fetch('/api/admin/users');
+        if (res.status === 401) return window.location.href = 'login.html';
+        if (!res.ok) return usersMessage.textContent = 'Could not load the users. Try again later.';
+
+        const users = (await res.json()).data;
+        usersList.replaceChildren(...users.map(buildUserItem));
+        usersMessage.textContent = '';
+    } catch (err) {
+        console.error(err);
+        usersMessage.textContent = 'Something went wrong. Try again later.';
+    }
+}
+
+// The server sends a code only once, so the text has everything the admin must pass on.
+// page = activate.html or reset.html, both fill in their form from the link
+function codeText(page, username, code, expiresAt) {
+    const link = new URL(page, window.location.href);
+    link.search = new URLSearchParams({ username, code });
+    const until = new Date(expiresAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+    return `Code for ${username}: ${code} (valid until ${until}). Copy it now, it is not shown again. Link: ${link}`;
+}
+
+const inviteForm = document.getElementById('invite-form');
+const inviteButton = document.getElementById('invite-btn');
+const inviteMessage = document.getElementById('invite-message');
+
+inviteForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    inviteButton.disabled = true; // no double click
+    inviteMessage.textContent = 'Saving...';
+    try {
+        const res = await fetch('/api/admin/invites', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                username: document.getElementById('invite-username').value.trim(), // activate.html trims it too
+                displayName: document.getElementById('invite-display-name').value.trim() || undefined, // empty = not sent
+                role: document.getElementById('invite-role').value
+            })
+        });
+        if (res.status === 401) return window.location.href = 'login.html';
+
+        const answer = await res.json();
+        if (res.ok) {
+            const { user, inviteCode, expiresAt } = answer.data;
+            inviteMessage.textContent = codeText('activate.html', user.user_username, inviteCode, expiresAt);
+            inviteForm.reset();
+            loadStats(); // one more pending user
+            loadUsers();
+        } else {
+            inviteMessage.textContent = answer.error || 'Could not create the invite. Try again later.';
+        }
+    } catch (err) {
+        console.error(err);
+        inviteMessage.textContent = 'Something went wrong. Try again later.';
+    }
+    inviteButton.disabled = false;
+});
+
 loadStats();
 loadRequests();
+loadUsers();

@@ -31,6 +31,30 @@
                 <p id="requests-message" role="status">Loading...</p>
                 <ul id="requests-list"></ul>
             </section>
+            
+            <section id="users-section">
+                <h2>Users</h2>
+                <form id="invite-form">
+                    <h3>Invite a new user</h3>
+                    <p><label>Username *
+                        <input type="text" id="invite-username" maxlength="50" autocomplete="off" required>
+                    </label></p>
+                    <p><label>Display name
+                        <input type="text" id="invite-display-name" maxlength="100" autocomplete="off">
+                    </label></p>
+                    <p><label>Role
+                        <select id="invite-role">
+                            <option value="MEMBER">Member</option>
+                            <option value="CONTRIBUTOR">Contributor</option>
+                            <option value="ADMIN">Admin</option>
+                        </select>
+                    </label></p>
+                    <button id="invite-btn">Create invite</button>
+                    <p id="invite-message" role="status"></p>
+                </form>
+                <p id="users-message" role="status">Loading...</p>
+                <ul id="users-list"></ul>
+            </section>
         </div>
     </main>
 
