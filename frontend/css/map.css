@@ -117,3 +117,105 @@ header div a:hover {
     object-fit: cover; /* crops instead of stretching */
     border-radius: 4px;
 }
+
+/* ─── SMALL SCREENS (phones, tablets) ────────────────── */
+@media (max-width: 1024px) {
+    body { /* header on top, map fills what is left, footer at the bottom */
+        display: flex;
+        flex-direction: column;
+        height: 100dvh; /* dvh follows the phone's address bar when it hides */
+    }
+
+    header {
+        flex-wrap: wrap;
+        gap: 0.25rem 1rem;
+        padding: 0.75rem 1rem;
+        z-index: 1001; /* search suggestions must open above the filter buttons (1000) */
+    }
+
+    header searchbox {
+        width: 100%; /* own row */
+    }
+
+    header > a {
+        font-size: 1.5rem;
+    }
+
+    header div {
+        flex-wrap: wrap;
+        gap: 0.25rem 1rem;
+    }
+
+    header div a {
+        padding: 0.5rem 0; /* easier to tap */
+        font-size: 1rem;
+    }
+
+    .filters {
+        position: relative;
+        top: 5px;
+        height: 0; /* takes no space, so the buttons float over the map */
+        margin-top: 0;
+    }
+
+    #map {
+        position: relative; /* no fixed 71px, the header can be any height */
+        inset: 0;
+        flex: 1;
+        min-height: 0;
+        z-index: 0; /* keeps the map's own buttons below the filters and suggestions */
+    }
+
+    #site-footer {
+        padding: 0.25rem 1rem;
+        font-size: 0.7rem;
+    }
+        .filters {
+        position: relative;
+        top: 5px;
+        height: 0; /* takes no space, so the buttons float over the map */
+        margin-top: 0;
+        margin-right: 4em; /* keeps clear of the layers button on the right */
+    }
+
+    .filter-btns {
+        flex-wrap: wrap;
+    }
+
+    .filter-btns button {
+        min-height: 2.5rem; /* easier to tap */
+    }
+        #propose-btn { /* own row above the filters, so an open menu doesn't cover it */
+        order: -1;
+        width: 10rem;
+        margin-right: calc(100% - 10rem); /* fills the rest of the row, pushes the filters to the next one */
+    }
+
+    #propose-hint { /* takes the button's place while picking a spot */
+        order: -1;
+        flex: 0 0 100%;
+    }
+
+    .filter-menu input,
+    .filter-menu select {
+        min-height: 2.5rem;
+        box-sizing: border-box;
+        font-size: 16px; /* iPhones zoom the page in on anything smaller */
+    }
+
+    .filter-menu input {
+        width: 5rem; /* the default width runs off the screen */
+    }
+
+    .filter-menu select {
+        max-width: 10rem;
+    }
+        .popup-thumbnail { /* shorter popup, so it fits on the map */
+        width: 160px;
+        height: 90px;
+    }
+
+    body:has(.leaflet-popup) .filters { /* the buttons would cover the cave name */
+        display: none;
+    }
+}

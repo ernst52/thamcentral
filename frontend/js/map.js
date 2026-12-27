@@ -1,6 +1,8 @@
 // Map initial setup
 const map = L.map("map").setView([18.79, 98.98], 10); // L is leaftlet global obj and 10 is zoom level
 
+new ResizeObserver(() => map.invalidateSize()).observe(map.getContainer()); // the header can grow after login info loads, Leaflet only notices window resizes
+
 // Layers
 const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: "© OpenStreetMap contributors",

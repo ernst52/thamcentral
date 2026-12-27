@@ -185,3 +185,52 @@ body > nav div a:hover {
     object-fit: cover; /* crops instead of stretching */
     border-radius: 4px;
 }
+
+/* ─── SMALL SCREENS (phones, tablets) ────────────────── */
+@media (max-width: 1024px) {
+    body > nav {
+        flex-wrap: wrap; /* user box goes to its own row when it doesn't fit */
+        gap: 0.25rem 1rem;
+        padding: 0.75rem 1rem;
+    }
+
+    body > nav > a {
+        font-size: 1.5rem;
+    }
+
+    body > nav div {
+        flex-wrap: wrap;
+        gap: 0.25rem 1rem;
+    }
+
+    body > nav div a {
+        padding: 0.5rem 0; /* easier to tap */
+        font-size: 1rem;
+    }
+    
+    /* Page content, on every page that loads this file */
+    body {
+        overflow-wrap: break-word; /* long links (activation link, contacts) break instead of running off the screen */
+    }
+
+    img {
+        max-width: 100%;
+        object-fit: contain; /* a wide photo shrinks without being squashed */
+    }
+
+    fieldset {
+        min-width: 0; /* browsers never shrink a fieldset below its content otherwise */
+    }
+
+    input,
+    select,
+    textarea {
+        max-width: 100%;
+        box-sizing: border-box;
+        font-size: 16px; /* iPhones zoom the page in on anything smaller */
+    }
+
+    button {
+        min-height: 2.5rem; /* easier to tap */
+    }
+}
