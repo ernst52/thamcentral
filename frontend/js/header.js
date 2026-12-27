@@ -60,6 +60,13 @@ function showLoggedIn(user) {
     });
 
     userBox.append(name, profile, logout);
+    
+    if (user.user_role === 'ADMIN') { // only hides the link, the server blocks non-admins itself
+        const dashboard = document.createElement('a');
+        dashboard.href = 'admin.html';
+        dashboard.textContent = 'Dashboard';
+        profile.before(dashboard);
+    }
 }
 
 async function loadHeader() {

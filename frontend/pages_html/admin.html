@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin dashboard - ThamCentral</title>
+    <link rel="stylesheet" href="../css/header.css">
+</head>
+<body>
+    <main>
+        <h1>Admin dashboard</h1>
+        <p id="admin-message" role="status">Loading...</p>
+
+        <!-- Shown by admin.js only after the server confirms you are an admin -->
+        <div id="admin-content" hidden>
+            <section id="stats-section">
+                <h2>Overview</h2>
+                <ul id="stats-list"></ul>
+            </section>
+            
+            <section id="requests-section">
+                <h2>Change requests</h2>
+                <p><label>Show
+                    <select id="requests-status">
+                        <option value="PENDING">Waiting for review</option>
+                        <option value="APPROVED">Approved</option>
+                        <option value="REJECTED">Rejected</option>
+                        <option value="ALL">All</option>
+                    </select>
+                </label></p>
+                <p id="requests-message" role="status">Loading...</p>
+                <ul id="requests-list"></ul>
+            </section>
+        </div>
+    </main>
+
+<script src="../js/header.js"></script>
+<script src="../js/admin.js"></script>
+<script src="../js/footer.js"></script>
+</body>
+</html>
