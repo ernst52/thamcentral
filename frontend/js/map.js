@@ -1,6 +1,8 @@
 // Map initial setup
 const map = L.map("map").setView([18.79, 98.98], 10); // L is leaftlet global obj and 10 is zoom level
 
+new ResizeObserver(() => map.invalidateSize()).observe(map.getContainer()); // the header can grow after login info loads, Leaflet only notices window resizes
+
 // Layers
 const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: "© OpenStreetMap contributors",
@@ -148,22 +150,26 @@ async function loadUserRole() {
         const res = await fetch('/api/auth/me', { credentials: "include" });
         if (!res.ok) return; // loadCaves already handles 401/403 redirects, links just stay hidden
         userRole = (await res.json()).data.user_role;
-        if (userRole === 'CONTRIBUTOR') document.getElementById('propose-btn').hidden = false; // FR-06.14
+        if (userRole === 'ADMIN') proposeBtn.textContent = 'Add new cave'; // admins add it directly, no request
+        if (userRole === 'CONTRIBUTOR' || userRole === 'ADMIN') proposeBtn.hidden = false; // FR-06.14
     } catch (err) {
         console.log(err);
     }
 }
-loadUserRole();
+
+const roleLoaded = loadUserRole();
 
 // PROPOSE NEW CAVE (FR-06.14): button → pick mode → click the map → ADD form with coordinates filled in
 const proposeBtn = document.getElementById('propose-btn');
 const proposeHint = document.getElementById('propose-hint');
+const proposeCoords = document.getElementById('propose-coords');
 let picking = false;
 
 function setPicking(on) {
     picking = on;
     proposeBtn.hidden = on;  // button ↔ hint swap
     proposeHint.hidden = !on;
+    proposeCoords.textContent = ''; // no old numbers from the last time
     map.getContainer().style.cursor = on ? 'crosshair' : ''; // shows you're choosing a spot, not dragging
 }
 
@@ -180,6 +186,13 @@ map.on('click', (e) => {
         `/pages_html/request.html?type=ADD&lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}`; // 6 decimals ≈ 10 cm, plenty
 });
 
+// Live coordinates under the cursor while picking a spot
+map.on('mousemove', (e) => {
+    if (!picking) return;
+    const { lat, lng } = e.latlng.wrap(); // same wrap and decimals as the click, so the form gets what is shown here
+    proposeCoords.textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+});
+
 // Search box: name OR code (FR-02)
 const searchInput = document.getElementById('search-input');
 let searchTimer;
@@ -192,9 +205,22 @@ searchInput.addEventListener('input', () => {
     }, 300);
 });
 
+let latestLoad = 0; // number of the newest loadCaves call
+
 // Load caves 
-loadCaves();
+const caveParam = new URLSearchParams(window.location.search).get('cave'); // map.html?cave=TN0002: opened from a homepage suggestion
+if (caveParam) roleLoaded.then(() => goToCave({ cave_code: caveParam })); // wait for the role, or the popup misses the contributor links
+else {
+    activeSearch = (new URLSearchParams(window.location.search).get('search') || '').trim(); // map.html?search=chiang: opened with the homepage Search button
+    searchInput.value = activeSearch;
+    loadCaves().then(() => {
+        // Show all the results, they can be far away from the default view
+        if (activeSearch && markersByCode.size > 0) map.fitBounds(markerGroup.getBounds(), { maxZoom: 15 });
+    });
+}
+
 async function loadCaves() {
+    const loadId = ++latestLoad;
   try {
     // URL
     const url = new URL('/api/cave/map', window.location.origin);
@@ -211,9 +237,10 @@ async function loadCaves() {
       credentials: "include",
     });
     if (res.status === 401) return window.location.href = 'login.html'; // not logged in
-    if (res.status === 403) return window.location.href = 'terms.html'; // terms not accepted (blocked accounts get bounced to login from there)
+    if (res.status === 403) return showTermsModal(); // terms not accepted (blocked accounts get bounced to login from there)
     if (!res.ok) throw new Error("Data not found LOL");
     const data = await res.json();
+    if (loadId !== latestLoad) return; // a newer search or filter has started, so these caves are outdated
     const caves = data.data;
 
     console.log(caves);
@@ -262,6 +289,62 @@ function buildRequestLinks(cave) {
     return box;
 }
 
+// Admins change caves directly, no request needed
+function buildAdminActions(cave) {
+    const box = document.createElement('div');
+    
+    const edit = document.createElement('a');
+    edit.href = `/pages_html/request.html?type=EDIT&code=${encodeURIComponent(cave.cave_code)}`;
+    edit.textContent = 'Edit cave';
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.textContent = 'Delete cave';
+    deleteBtn.addEventListener('click', async () => {
+        if (!confirm(`Delete ${cave.cave_code} ${cave.cave_name}? It will disappear for everyone.`)) return;
+
+        deleteBtn.disabled = true; // no double delete from a double click
+        try {
+            const res = await fetch(`/api/admin/caves/${encodeURIComponent(cave.cave_code)}`, {
+                method: 'DELETE',
+                credentials: "include",
+            });
+            if (res.status === 401) return window.location.href = 'login.html';
+            if (!res.ok) {
+                const data = await res.json();
+                alert(data.error || 'Cave could not be deleted.');
+                return;
+            }
+            await loadCaves(); // reload the pins, the deleted one is gone
+        } catch (err) {
+            console.log(err);
+            alert('Something went wrong. Try again later.');
+        } finally {
+            deleteBtn.disabled = false;
+        }
+    });
+
+    box.append(edit, ' | ', deleteBtn);
+    return box;
+}
+
+const DEFAULT_CAVE_IMAGE = '/images/default-cave.svg';
+
+// Cave photo for the popup, or the default drawing if the cave has none
+function buildThumbnail(cave) {
+    const img = document.createElement('img');
+    img.className = 'popup-thumbnail';
+    img.alt = cave.thumbnail_image_id ? `Photo of ${cave.cave_name}` : 'No photo yet';
+    img.addEventListener('error', () => {
+        img.src = DEFAULT_CAVE_IMAGE;
+        img.alt = 'Photo could not be loaded';
+    }, { once: true }); // once: no endless loop if the default image fails too
+    img.src = cave.thumbnail_image_id
+        ? `/api/cave/images/${cave.thumbnail_image_id}`
+        : DEFAULT_CAVE_IMAGE;
+    return img;
+}
+
 function buildPopup(cave) {
     const box = document.createElement('div');
 
@@ -271,6 +354,7 @@ function buildPopup(cave) {
     title.textContent = `${cave.cave_code} ${cave.cave_name}`;
     link.appendChild(title);
     box.append(link, document.createElement('br'));
+    box.appendChild(buildThumbnail(cave));
 
     const isWarning = cave.cave_land_status !== 'OPEN';
     addLine(box, [cave.cave_locality, cave.cave_province].filter(Boolean).join(', ') || 'Location not recorded');
@@ -278,6 +362,7 @@ function buildPopup(cave) {
     addLine(box, `Exploration status: ${cave.cave_exploration_status ?? 'Unknown'}`);
     addLine(box, `Perspect: ${cave.cave_perspect ?? 'Unknown'}`);
     addLine(box, `Difficulty: ${cave.cave_difficulty ?? 'Not recorded'}`);
+    if (cave.cave_tags?.length) addLine(box, `Tags: ${cave.cave_tags.join(', ')}`);
     addLine(box, `Length: ${sizeText(cave.cave_length)}`);
     addLine(box, `Depth: ${sizeText(cave.cave_depth)}`);
     box.append(`Coordinates: ${cave.cave_latitude}, ${cave.cave_longitude}`);
@@ -291,27 +376,50 @@ function buildPopup(cave) {
     box.appendChild(planTrip);
 
     if (userRole === 'CONTRIBUTOR') box.appendChild(buildRequestLinks(cave));
+    if (userRole === 'ADMIN') box.appendChild(buildAdminActions(cave));
     return box;
 }
 
 // Load markers
-let markers = []; // Keep track of markers, so when the loadCaves got called again, it'll knew the previous loaded markers setting and know who to delete
+const markerGroup = L.markerClusterGroup().addTo(map); // Holds every cave marker and groups the close ones into numbered bubbles
+const markersByCode = new Map(); // cave_code -> its pin, so a search suggestion can find it
 
 function loadMarkers(caves) { 
 
-    markers.forEach(m => m.remove()); // Remove old markers when new filter loaded. THIS ONLY REMOVES FROM MAP DOESN'T INCLUDE ARRAY
-    markers = []; // This is the real remove! I clears array 
+    markerGroup.clearLayers(); // Remove old markers when new filter loaded
+
+    const markers = [];
+    markersByCode.clear(); // forget the pins that were just removed
 
   // Load markers
   for (const cave of caves) {
     // Marker
     const marker = L.marker([cave.cave_latitude, cave.cave_longitude])
       .bindTooltip(() => buildTooltip(cave), { permanent: false, sticky: false }) // function = built only when shown
-      .bindPopup(() => buildPopup(cave))
-      .addTo(map);
+      .bindPopup(() => buildPopup(cave));
 
     markers.push(marker);
+    markersByCode.set(cave.cave_code, marker);
 
     marker.on("click", () => marker.closeTooltip()); // Make tooltip disappears when click marker
   }
+
+    markerGroup.addLayers(markers); // All at once, much faster than adding thousands one by one
+}
+
+// A search suggestion was picked: show that cave, zoom to its pin and open its popup
+async function goToCave(cave) {
+    clearTimeout(searchTimer); // the search still waiting from typing is no longer needed
+    searchInput.value = cave.cave_code;
+    activeSearch = cave.cave_code;
+    await loadCaves();
+
+    const marker = markersByCode.get(cave.cave_code);
+    if (!marker) { // a length, depth or province filter hides this cave, so open its page instead
+        window.location.href = `/pages_html/cavepage.html?code=${encodeURIComponent(cave.cave_code)}`;
+        return;
+    }
+
+    map.setView(marker.getLatLng(), 15, { animate: false });
+    markerGroup.zoomToShowLayer(marker, () => marker.openPopup()); // also works if the pin is inside a numbered bubble
 }

@@ -204,7 +204,7 @@ form.addEventListener('submit', async (e) => {
             body: JSON.stringify(trip)
         });
         if (res.status === 401) return window.location.href = 'login.html';
-        if (res.status === 403) return window.location.href = 'terms.html';
+        if (res.status === 403) return showTermsModal(); // new terms were published while the form was open
         if (!res.ok) { // errors come as JSON, only a success is a PDF
             const data = await res.json();
             return showMessage(data.error || 'The PDF could not be created.');
@@ -231,7 +231,7 @@ async function initPage() {
         if (!res.ok) return showMessage('Could not check your account. Try again later.');
 
         const user = (await res.json()).data;
-        if (!user.terms_accepted) return window.location.href = 'terms.html'; // now, not after filling in the whole form
+        if (!user.terms_accepted) return showTermsModal(); // now, not after filling in the whole form
 
         // Usually the leader makes the PDF. Only a suggestion, it can be changed
         if (!form.elements.leader_name.value) form.elements.leader_name.value = user.user_display_name || '';

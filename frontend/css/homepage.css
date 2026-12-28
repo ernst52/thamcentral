@@ -114,6 +114,11 @@ div:has(#search-input) { /* Select the parent <div> that has child element with 
     background-color: white;
 }
 
+div > #search-suggestions { /* "div >" makes it win over header.css, which loads later */
+    max-width: 700px;
+    margin: 0 auto; /* centered under the search box */
+}
+
 /* ─── OVERLAY ────────────────────────────────────────── */
 #overlay {
     position: fixed;
@@ -160,4 +165,30 @@ body::after { /* Create a pseudo-element for the vignette effect */
 
 .slide.active {
     opacity: 1;
+}
+
+/* ─── SMALL SCREENS (phones) ─────────────────────────── */
+@media (max-width: 768px) {
+    #hero-text {
+        margin-top: 4rem;
+        padding: 0 1rem;
+    }
+
+    #hero-text h1 {
+        font-size: 2.5rem;
+    }
+
+    div:has(#search-input) {
+        padding: 0.5rem 1rem;
+    }
+
+    #search-input {
+        min-width: 0; /* lets the box shrink so the Search button stays on screen */
+        padding: 0.75rem 1rem;
+        font-size: 1rem; /* 16px: iPhones zoom the page in on anything smaller */
+    }
+
+    #search-btn {
+        font-size: 1rem;
+    }
 }
