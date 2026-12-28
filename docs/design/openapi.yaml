@@ -1,0 +1,3761 @@
+openapi: "3.1.0"
+info:
+  title: ThamCentral API
+  version: "1.0.0"
+  description: "สเปก API ฉบับเต็มของระบบ ThamCentral ใช้คู่กับ SDD ฉบับ 1.0 หัวข้อ 6.2 และ SRS ฉบับ 1.2\n\nx-requirements = รหัสความต้องการใน SRS · x-roles = บทบาทที่เรียกได้ (PUBLIC = ไม่ต้องเข้าสู่ระบบ) · x-terms-required = ต้องยอมรับข้อกำหนดฉบับปัจจุบันก่อน · x-status = implemented มีในโค้ดแล้ว, partial มีแล้วแต่ยังต่างจาก SRS, planned ออกแบบใหม่"
+servers:
+  - url: /api
+    description: "โดเมนเดียวกับหน้าเว็บ (Vercel ส่งต่อ /api/* ไป Home Server)"
+  - url: "http://localhost:5000/api"
+    description: เครื่องพัฒนา
+security:
+  - cookieAuth: []
+tags:
+  - name: auth
+    description: เข้าสู่ระบบ เปิดใช้งานบัญชี รีเซ็ตรหัสผ่าน
+  - name: terms
+    description: ข้อกำหนดการใช้งาน
+  - name: cave
+    description: ข้อมูลถ้ำ ค้นหา แผนที่ และการจัดการโดยผู้ดูแล
+  - name: media
+    description: ไฟล์รูปภาพและแผนที่
+  - name: changelog
+    description: ประวัติการเปลี่ยนแปลง
+  - name: contribution
+    description: คำขอเพิ่ม แก้ไข ลบ และการตรวจสอบ
+  - name: profile
+    description: โปรไฟล์ การเข้าถ้ำ ถ้ำโปรด
+  - name: trip
+    description: PDF สรุปทริป
+  - name: admin
+    description: บัญชีสมาชิกและภาพรวมสำหรับผู้ดูแล
+paths:
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: เข้าสู่ระบบ ตั้ง cookie jwt อายุ 8 ชั่วโมง
+      description: นับเฉพาะครั้งที่ไม่สำเร็จ เกินกำหนดแล้วบล็อก 15 นาที (429 พร้อม Retry-After)
+      x-requirements: [FR-05.01, FR-05.02, NFR-09]
+      x-roles: [PUBLIC]
+      x-terms-required: false
+      x-status: partial
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/SafeUser"
+                required: [success, data]
+          headers:
+            Set-Cookie:
+              description: jwt=…; HttpOnly; Secure; Max-Age=28800
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: ออกจากระบบ ลบ cookie jwt
+      x-requirements: [FR-05.01]
+      x-roles: [PUBLIC]
+      x-terms-required: false
+      x-status: implemented
+      security: []
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                required: [success, message]
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /auth/activate:
+    post:
+      tags: [auth]
+      operationId: activateAccount
+      summary: เปิดใช้งานบัญชีด้วย username รหัสเชิญ และรหัสผ่านใหม่
+      description: ตรวจรหัส ตั้งรหัสผ่าน และบันทึกว่าใช้รหัสแล้วใน transaction เดียว (SD-02)
+      x-requirements: [FR-05.05, FR-05.06, FR-05.07, DR-02]
+      x-roles: [PUBLIC]
+      x-terms-required: false
+      x-status: implemented
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeInput"
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/SafeUser"
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /auth/reset-password:
+    post:
+      tags: [auth]
+      operationId: resetPassword
+      summary: ตั้งรหัสผ่านใหม่ด้วยรหัสรีเซ็ต
+      x-requirements: [FR-05.18, DR-02]
+      x-roles: [PUBLIC]
+      x-terms-required: false
+      x-status: implemented
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeInput"
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/SafeUser"
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /auth/me:
+    get:
+      tags: [auth]
+      operationId: getSession
+      summary: ข้อมูลผู้ใช้ปัจจุบัน บทบาท และสถานะการยอมรับข้อกำหนด
+      x-requirements: [FR-05.02, FR-05.12]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: false
+      x-status: implemented
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/Session"
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /terms:
+    get:
+      tags: [terms]
+      operationId: getTerms
+      summary: ข้อกำหนดการใช้งานฉบับปัจจุบัน และผู้ใช้ยอมรับแล้วหรือไม่
+      x-requirements: [FR-05.12, DR-07]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: false
+      x-status: implemented
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    properties:
+                      terms:
+                        oneOf:
+                          - $ref: "#/components/schemas/Terms"
+                          - type: "null"
+                      accepted:
+                        type: boolean
+                    required: [terms, accepted]
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /terms/accept:
+    post:
+      tags: [terms]
+      operationId: acceptTerms
+      summary: ยอมรับข้อกำหนดฉบับปัจจุบัน บันทึกเวอร์ชันและวันเวลา
+      x-requirements: [FR-05.13, DR-03]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: false
+      x-status: implemented
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                required: [success, message]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /cave:
+    get:
+      tags: [cave]
+      operationId: listCaves
+      summary: ค้นหาและกรองถ้ำ แบ่งหน้า
+      x-requirements: [FR-02.01, FR-02.02, FR-02.03, FR-02.04, NFR-02]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - name: code
+          in: query
+          required: false
+          description: บางส่วนของรหัสถ้ำ ไม่สนตัวพิมพ์
+          schema:
+            type: string
+        - name: name
+          in: query
+          required: false
+          description: บางส่วนของชื่อถ้ำ ไม่สนตัวพิมพ์
+          schema:
+            type: string
+        - name: province
+          in: query
+          required: false
+          description: ชื่อจังหวัดภาษาอังกฤษ ตรงทั้งคำ
+          schema:
+            type: string
+        - name: length_min
+          in: query
+          required: false
+          description: ความยาวต่ำสุด (เมตร)
+          schema:
+            type: number
+            minimum: 0
+        - name: length_max
+          in: query
+          required: false
+          description: ความยาวสูงสุด (เมตร)
+          schema:
+            type: number
+            minimum: 0
+        - name: depth_min
+          in: query
+          required: false
+          description: ความลึกต่ำสุด (เมตร)
+          schema:
+            type: number
+            minimum: 0
+        - name: depth_max
+          in: query
+          required: false
+          description: ความลึกสูงสุด (เมตร)
+          schema:
+            type: number
+            minimum: 0
+        - name: sort
+          in: query
+          required: false
+          description: คอลัมน์ที่ใช้เรียง ค่าอื่นใช้ cave_id
+          schema:
+            type: string
+            enum: [cave_id, cave_length, cave_depth]
+            default: cave_id
+        - name: order
+          in: query
+          required: false
+          description: ทิศทางการเรียง
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+        - name: pageSize
+          in: query
+          required: false
+          description: จำนวนต่อหน้า ค่านอกช่วงถูกปรับเข้าช่วง 1–100
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: currentPage
+          in: query
+          required: false
+          description: เลขหน้า
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Cave"
+                  page:
+                    type: integer
+                  totalCaves:
+                    type: integer
+                  totalPages:
+                    type: integer
+                required: [success, data, page, totalCaves, totalPages]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /cave/map:
+    get:
+      tags: [cave]
+      operationId: listMapCaves
+      summary: ถ้ำทั้งหมดที่ตรงเงื่อนไขสำหรับวางหมุด ส่งเฉพาะคอลัมน์ที่แผนที่ใช้
+      x-requirements: [FR-02.01, FR-02.02, FR-02.03, FR-02.04, FR-03.01, FR-03.02, FR-03.03, NFR-02, UI-03]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - name: code
+          in: query
+          required: false
+          description: บางส่วนของรหัสถ้ำ ไม่สนตัวพิมพ์
+          schema:
+            type: string
+        - name: name
+          in: query
+          required: false
+          description: บางส่วนของชื่อถ้ำ ไม่สนตัวพิมพ์
+          schema:
+            type: string
+        - name: province
+          in: query
+          required: false
+          description: ชื่อจังหวัดภาษาอังกฤษ ตรงทั้งคำ
+          schema:
+            type: string
+        - name: length_min
+          in: query
+          required: false
+          description: ความยาวต่ำสุด (เมตร)
+          schema:
+            type: number
+            minimum: 0
+        - name: length_max
+          in: query
+          required: false
+          description: ความยาวสูงสุด (เมตร)
+          schema:
+            type: number
+            minimum: 0
+        - name: depth_min
+          in: query
+          required: false
+          description: ความลึกต่ำสุด (เมตร)
+          schema:
+            type: number
+            minimum: 0
+        - name: depth_max
+          in: query
+          required: false
+          description: ความลึกสูงสุด (เมตร)
+          schema:
+            type: number
+            minimum: 0
+        - name: sort
+          in: query
+          required: false
+          description: คอลัมน์ที่ใช้เรียง ค่าอื่นใช้ cave_id
+          schema:
+            type: string
+            enum: [cave_id, cave_length, cave_depth]
+            default: cave_id
+        - name: order
+          in: query
+          required: false
+          description: ทิศทางการเรียง
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+        - name: search
+          in: query
+          required: false
+          description: คำค้นเดียว ตรงกับชื่อหรือรหัส
+          schema:
+            type: string
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/MapCave"
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /cave/provinces:
+    get:
+      tags: [cave]
+      operationId: listProvinces
+      summary: รายชื่อจังหวัดที่มีถ้ำ สำหรับตัวกรอง
+      x-requirements: [FR-02.04]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      type: string
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /cave/home:
+    get:
+      tags: [cave]
+      operationId: getHomeLists
+      summary: "รายการแนะนำบนหน้าแรก: เริ่มต้น ยาวที่สุด 10 ลึกที่สุด 10 และเพิ่มล่าสุด 10"
+      description: รายการ beginner มาจากการเลือกของผู้ดูแล ซึ่งต่างจาก FR-04.01 (Q-01)
+      x-requirements: [FR-04.01, FR-04.02, FR-04.03]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: partial
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    properties:
+                      beginner:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/HomeCave"
+                      longest:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/HomeCave"
+                      deepest:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/HomeCave"
+                      recent:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/HomeCave"
+                    required: [beginner, longest, deepest, recent]
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /cave/suggest:
+    get:
+      tags: [cave]
+      operationId: suggestCaves
+      summary: คำแนะนำในช่องค้นหา สูงสุด 8 รายการ ต้องพิมพ์อย่างน้อย 2 ตัวอักษร
+      x-requirements: [FR-02.01, FR-02.02, FR-07.12]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: ข้อความที่พิมพ์
+          schema:
+            type: string
+            maxLength: 50
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Suggestion"
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/cave/images/{id}":
+    get:
+      tags: [media]
+      operationId: getCaveImage
+      summary: ไฟล์รูปภาพถ้ำ
+      x-requirements: [FR-03.05, FR-05.04, NFR-07, CON-06]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/ImageId"
+      responses:
+        "200":
+          description: เนื้อหาไฟล์
+          headers:
+            Cache-Control:
+              description: "private, no-store"
+              schema:
+                type: string
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/cave/{code}":
+    get:
+      tags: [cave]
+      operationId: getCave
+      summary: รายละเอียดถ้ำ รูปภาพ ถ้ำใกล้เคียง สถิติการเข้าถ้ำ และสถานะถ้ำโปรดของผู้เรียก
+      description: visits.visitors เป็นส่วนที่ออกแบบใหม่ตาม FR-08.03 โค้ดปัจจุบันส่งเฉพาะจำนวนรวม (Q-03)
+      x-requirements: [FR-03.04, FR-03.05, FR-03.06, FR-03.07, FR-03.08, FR-08.03, FR-08.06]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: partial
+      parameters:
+        - $ref: "#/components/parameters/CaveCode"
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/CaveDetail"
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/cave/{code}/map":
+    get:
+      tags: [media]
+      operationId: getCaveMap
+      summary: ไฟล์แผนที่ภายในถ้ำ (รูปภาพหรือ PDF)
+      x-requirements: [FR-06.04, FR-05.04, NFR-07, CON-06]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/CaveCode"
+      responses:
+        "200":
+          description: เนื้อหาไฟล์
+          headers:
+            Cache-Control:
+              description: "private, no-store"
+              schema:
+                type: string
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/cave/{code}/changelog":
+    get:
+      tags: [changelog]
+      operationId: getCaveChangelog
+      summary: ประวัติการเปลี่ยนแปลงของถ้ำ ใหม่สุดก่อน
+      x-requirements: [FR-06.08]
+      x-roles: [CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/CaveCode"
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ChangelogEntry"
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /requests:
+    post:
+      tags: [contribution]
+      operationId: createChangeRequest
+      summary: ส่งคำขอเพิ่ม แก้ไข หรือลบถ้ำ สถานะเริ่มต้น PENDING
+      x-requirements: [FR-06.05, FR-06.07, FR-06.14, FR-06.15, FR-06.16, DR-04]
+      x-roles: [CONTRIBUTOR]
+      x-terms-required: true
+      x-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeRequestInput"
+      responses:
+        "201":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/ChangeRequest"
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/requests/{id}/images":
+    post:
+      tags: [contribution]
+      operationId: addRequestImage
+      summary: แนบรูปภาพกับคำขอของตนเอง สูงสุด 5 รูปต่อคำขอ
+      x-requirements: [FR-06.06]
+      x-roles: [CONTRIBUTOR]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: "JPEG, PNG หรือ WEBP ไม่เกิน 5 MB"
+              required: [image]
+      responses:
+        "201":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/RequestImage"
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/requests/images/{id}":
+    get:
+      tags: [media]
+      operationId: getRequestImage
+      summary: ไฟล์รูปภาพที่แนบกับคำขอ เห็นเฉพาะผู้ส่งและผู้ดูแล คนอื่นได้ 404
+      x-requirements: [FR-06.06, FR-06.09, NFR-07]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/ImageId"
+      responses:
+        "200":
+          description: เนื้อหาไฟล์
+          headers:
+            Cache-Control:
+              description: "private, no-store"
+              schema:
+                type: string
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /users/me:
+    get:
+      tags: [profile]
+      operationId: getOwnProfile
+      summary: โปรไฟล์ของตนเอง พร้อมจำนวนครั้งและจำนวนถ้ำที่เคยเข้า
+      x-requirements: [FR-08.02, DR-05]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/OwnProfile"
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    patch:
+      tags: [profile]
+      operationId: updateOwnProfile
+      summary: แก้ไขชื่อที่ใช้แสดง ข้อความแนะนำตัว ช่องทางติดต่อ และการเปิดเผยโปรไฟล์
+      description: "ฟิลด์ user_bio, user_contacts และ user_is_public ยังไม่มีใน SRS (Q-02)"
+      x-requirements: [DR-01, DR-07]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileInput"
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/OwnProfile"
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /users/me/avatar:
+    post:
+      tags: [profile]
+      operationId: uploadAvatar
+      summary: อัปโหลดหรือแทนที่รูปโปรไฟล์
+      description: ยังไม่มีความต้องการโดยตรงใน SRS (Q-02)
+      x-requirements: [DR-01]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+                  description: "JPEG, PNG หรือ WEBP ไม่เกิน 2 MB"
+              required: [avatar]
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    properties:
+                      has_avatar:
+                        type: boolean
+                    required: [has_avatar]
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    delete:
+      tags: [profile]
+      operationId: deleteAvatar
+      summary: ลบรูปโปรไฟล์ของตนเอง
+      description: ยังไม่มีความต้องการโดยตรงใน SRS (Q-02)
+      x-requirements: [DR-01, DR-07]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    properties:
+                      has_avatar:
+                        type: boolean
+                    required: [has_avatar]
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /users/me/visits:
+    get:
+      tags: [profile]
+      operationId: listOwnVisits
+      summary: รายการเข้าถ้ำของตนเอง เรียงจากล่าสุด
+      x-requirements: [FR-08.02, BRL-11]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Visit"
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    post:
+      tags: [profile]
+      operationId: createVisit
+      summary: บันทึกการเข้าถ้ำ ถ้ำเดียวกันบันทึกได้หลายครั้ง
+      x-requirements: [FR-08.01, DR-05]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VisitInput"
+      responses:
+        "201":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/VisitCreated"
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/users/me/visits/{id}":
+    delete:
+      tags: [profile]
+      operationId: deleteVisit
+      summary: ลบรายการเข้าถ้ำของตนเอง รายการของคนอื่นได้ 404
+      x-requirements: [FR-08.05]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/VisitId"
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    properties:
+                      visit_id:
+                        type: integer
+                    required: [visit_id]
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /users/me/favorites:
+    get:
+      tags: [profile]
+      operationId: listOwnFavorites
+      summary: ถ้ำโปรดของตนเอง ใหม่สุดก่อน
+      x-requirements: [FR-08.07, BRL-11]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Favorite"
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/users/me/favorites/{code}":
+    post:
+      tags: [profile]
+      operationId: addFavorite
+      summary: เพิ่มถ้ำโปรด เรียกซ้ำได้ผลเดิม
+      x-requirements: [FR-08.06, DR-05]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/CaveCode"
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/FavoriteState"
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    delete:
+      tags: [profile]
+      operationId: removeFavorite
+      summary: นำออกจากถ้ำโปรด เรียกซ้ำได้ผลเดิม
+      x-requirements: [FR-08.06]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/CaveCode"
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/FavoriteState"
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/users/{username}":
+    get:
+      tags: [profile]
+      operationId: getUserProfile
+      summary: โปรไฟล์ของสมาชิกอื่น ไม่มีวันที่เข้าถ้ำและถ้ำโปรด
+      description: visited_caves เป็นส่วนที่ออกแบบใหม่ตาม FR-08.08 โค้ดปัจจุบันส่งเฉพาะจำนวนรวม · โปรไฟล์ที่ตั้งเป็นส่วนตัวส่งเฉพาะชื่อและรูป
+      x-requirements: [FR-08.08, BRL-11, DR-06]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: partial
+      parameters:
+        - $ref: "#/components/parameters/Username"
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/PublicProfile"
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/users/{username}/avatar":
+    get:
+      tags: [profile]
+      operationId: getAvatar
+      summary: ไฟล์รูปโปรไฟล์ของสมาชิก
+      description: ยังไม่มีความต้องการโดยตรงใน SRS (Q-02)
+      x-requirements: [FR-08.08, DR-06]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/Username"
+      responses:
+        "200":
+          description: เนื้อหาไฟล์
+          headers:
+            Cache-Control:
+              description: "private, no-store"
+              schema:
+                type: string
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /trips/pdf:
+    post:
+      tags: [trip]
+      operationId: createTripPdf
+      summary: สร้าง PDF สรุปทริปและส่งกลับทันที ไม่จัดเก็บข้อมูลหรือไฟล์
+      description: ใช้ POST เพื่อไม่ให้ชื่อและเบอร์โทรอยู่ใน URL (ADR-08)
+      x-requirements: [FR-07.01, FR-07.02, FR-07.03, FR-07.04, FR-07.05, FR-07.12, FR-07.13, BRL-08]
+      x-roles: [MEMBER, CONTRIBUTOR, ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TripInput"
+      responses:
+        "200":
+          description: เนื้อหาไฟล์
+          headers:
+            Cache-Control:
+              description: "private, no-store"
+              schema:
+                type: string
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /admin/stats:
+    get:
+      tags: [admin]
+      operationId: getAdminStats
+      summary: จำนวนถ้ำ บัญชีตามสถานะ และคำขอที่รอตรวจสอบ
+      description: SRS ระบุเพียงรายการคำขอที่รอตรวจสอบ ตัวเลขอื่นเป็นข้อมูลประกอบหน้าจอผู้ดูแล (Q-02)
+      x-requirements: [FR-06.09]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/Stats"
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /admin/users:
+    get:
+      tags: [admin]
+      operationId: listUsers
+      summary: บัญชีสมาชิกทั้งหมด
+      x-requirements: [FR-05.09, FR-05.10, FR-05.11]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AdminUser"
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /admin/invites:
+    post:
+      tags: [admin]
+      operationId: createInvite
+      summary: สร้างบัญชีสถานะ PENDING และรหัสเชิญที่ผูกกับบัญชี
+      x-requirements: [FR-05.08, BRL-02]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteInput"
+      responses:
+        "201":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    properties:
+                      user:
+                        $ref: "#/components/schemas/SafeUser"
+                      inviteCode:
+                        type: string
+                        description: แสดงครั้งเดียว
+                      expiresAt:
+                        type: string
+                        format: date-time
+                    required: [user, inviteCode, expiresAt]
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/admin/users/{id}/reset-code":
+    post:
+      tags: [admin]
+      operationId: issueResetCode
+      summary: ออกรหัสรีเซ็ตรหัสผ่าน และยกเลิกรหัสเดิมที่ยังไม่ได้ใช้
+      x-requirements: [FR-05.17, BRL-02]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "201":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    properties:
+                      username:
+                        type: string
+                      resetCode:
+                        type: string
+                        description: แสดงครั้งเดียว
+                      expiresAt:
+                        type: string
+                        format: date-time
+                    required: [username, resetCode, expiresAt]
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/admin/users/{id}/status":
+    patch:
+      tags: [admin]
+      operationId: updateUserStatus
+      summary: ระงับ คืนสถานะ หรือเพิกถอนบัญชี
+      x-requirements: [FR-05.09, FR-05.10]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum: [ACTIVE, SUSPENDED, REVOKED]
+              required: [status]
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/SafeUser"
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/admin/users/{id}/role":
+    patch:
+      tags: [admin]
+      operationId: updateUserRole
+      summary: กำหนดบทบาทสมาชิก
+      x-requirements: [FR-05.11]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role:
+                  type: string
+                  enum: [MEMBER, CONTRIBUTOR, ADMIN]
+              required: [role]
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/SafeUser"
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/admin/users/{id}/codes/revoke":
+    patch:
+      tags: [admin]
+      operationId: revokeUserCodes
+      summary: เพิกถอนรหัสเชิญหรือรหัสรีเซ็ตที่ยังไม่ได้ใช้
+      x-requirements: [BRL-02]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    properties:
+                      username:
+                        type: string
+                      revoked:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            invite_id:
+                              type: integer
+                            invite_type:
+                              type: string
+                              enum: [INVITE, RESET]
+                          required: [invite_id, invite_type]
+                    required: [username, revoked]
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /admin/caves:
+    get:
+      tags: [cave]
+      operationId: listAdminCaves
+      summary: รายการถ้ำสำหรับผู้ดูแล รวมถ้ำที่ถูกลบได้
+      x-requirements: [FR-06.02, FR-06.03]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: กลุ่มถ้ำที่ต้องการ
+          schema:
+            type: string
+            enum: [LIVE, DELETED, ALL]
+            default: LIVE
+        - name: search
+          in: query
+          required: false
+          description: ชื่อหรือรหัส
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          required: false
+          description: จำนวนต่อหน้า ค่านอกช่วงถูกปรับเข้าช่วง 1–100
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: currentPage
+          in: query
+          required: false
+          description: เลขหน้า
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AdminCave"
+                  page:
+                    type: integer
+                  totalCaves:
+                    type: integer
+                  totalPages:
+                    type: integer
+                required: [success, data, page, totalCaves, totalPages]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    post:
+      tags: [cave]
+      operationId: createCave
+      summary: เพิ่มถ้ำโดยตรง พร้อมบันทึก Changelog
+      x-requirements: [FR-06.01, FR-06.08, BRL-09]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CaveCreateInput"
+      responses:
+        "201":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/Cave"
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/admin/caves/{code}":
+    patch:
+      tags: [cave]
+      operationId: updateCave
+      summary: แก้ไขเฉพาะฟิลด์ที่ส่งมา พร้อมบันทึก Changelog
+      x-requirements: [FR-06.02, FR-06.08, BRL-09]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/CaveCode"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CaveUpdateInput"
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/Cave"
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    delete:
+      tags: [cave]
+      operationId: deleteCave
+      summary: ลบถ้ำแบบ soft delete พร้อมบันทึก Changelog
+      x-requirements: [FR-06.03, FR-06.08]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/CaveCode"
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/CaveDeleted"
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/admin/caves/{code}/restore":
+    patch:
+      tags: [cave]
+      operationId: restoreCave
+      summary: กู้คืนถ้ำที่ลบไว้ พร้อมบันทึก Changelog
+      description: ผลสืบเนื่องของ soft delete (ADR-07) ยังไม่มีความต้องการโดยตรงใน SRS (Q-02)
+      x-requirements: [FR-06.03, FR-06.08]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/CaveCode"
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/CaveDeleted"
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/admin/caves/{code}/images":
+    post:
+      tags: [media]
+      operationId: uploadCaveImage
+      summary: อัปโหลดรูปภาพถ้ำโดยผู้ดูแล
+      x-requirements: [FR-03.05, FR-06.02, CON-06]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/CaveCode"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: "JPEG, PNG หรือ WEBP ไม่เกิน 5 MB"
+              required: [image]
+      responses:
+        "201":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/CaveImage"
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/admin/images/{id}":
+    delete:
+      tags: [media]
+      operationId: deleteCaveImage
+      summary: ลบรูปภาพถ้ำ ทั้งแถวและไฟล์
+      x-requirements: [FR-06.02]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/ImageId"
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    properties:
+                      image_id:
+                        type: integer
+                      image_cave_id:
+                        type: integer
+                    required: [image_id, image_cave_id]
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/admin/caves/{code}/map":
+    post:
+      tags: [media]
+      operationId: uploadCaveMap
+      summary: อัปโหลดหรือแทนที่แผนที่ภายในถ้ำ
+      x-requirements: [FR-06.04, CON-06]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/CaveCode"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                map:
+                  type: string
+                  format: binary
+                  description: "JPEG, PNG, WEBP หรือ PDF ไม่เกิน 20 MB"
+              required: [map]
+      responses:
+        "201":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/CaveMapInfo"
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    delete:
+      tags: [media]
+      operationId: deleteCaveMap
+      summary: ลบแผนที่ภายในถ้ำ
+      x-requirements: [FR-06.04]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/CaveCode"
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    properties:
+                      cave_code:
+                        type: string
+                    required: [cave_code]
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/admin/caves/{code}/thumbnail":
+    patch:
+      tags: [cave]
+      operationId: setCaveThumbnail
+      summary: เลือกรูปหน้าปกของถ้ำ null = ใช้รูปเก่าที่สุด
+      description: ยังไม่มีความต้องการโดยตรงใน SRS (Q-02)
+      x-requirements: [FR-03.02, FR-06.02]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/CaveCode"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                image_id:
+                  type: [integer, "null"]
+                  minimum: 1
+              required: [image_id]
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    properties:
+                      cave_code:
+                        type: string
+                      cave_thumbnail_image_id:
+                        type: [integer, "null"]
+                    required: [cave_code, cave_thumbnail_image_id]
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/admin/caves/{code}/recommendation":
+    post:
+      tags: [cave]
+      operationId: addRecommendation
+      summary: เพิ่มถ้ำในรายการแนะนำสำหรับผู้เริ่มต้น
+      description: วิธีเลือกต่างจาก FR-04.01 (Q-01)
+      x-requirements: [FR-04.01]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/CaveCode"
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/Recommendation"
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    delete:
+      tags: [cave]
+      operationId: removeRecommendation
+      summary: นำถ้ำออกจากรายการแนะนำสำหรับผู้เริ่มต้น
+      description: วิธีเลือกต่างจาก FR-04.01 (Q-01)
+      x-requirements: [FR-04.01]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/CaveCode"
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/Recommendation"
+                required: [success, data]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /admin/requests:
+    get:
+      tags: [contribution]
+      operationId: listChangeRequests
+      summary: รายการคำขอ เก่าสุดก่อน
+      x-requirements: [FR-06.09]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: สถานะคำขอ
+          schema:
+            type: string
+            enum: [PENDING, APPROVED, REJECTED, ALL]
+            default: PENDING
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RequestSummary"
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/admin/requests/{id}":
+    get:
+      tags: [contribution]
+      operationId: getChangeRequest
+      summary: รายละเอียดคำขอ ข้อมูลที่เสนอ ข้อมูลถ้ำปัจจุบัน และรูปที่แนบ
+      x-requirements: [FR-06.09]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/RequestDetail"
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/admin/requests/{id}/approve":
+    patch:
+      tags: [contribution]
+      operationId: approveRequest
+      summary: อนุมัติคำขอ แก้ข้อมูลถ้ำ บันทึก Changelog และเปลี่ยนสถานะใน transaction เดียว
+      description: SD-04 · ADR-03
+      x-requirements: [FR-06.10, FR-06.08]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cave_code:
+                  type: string
+                  pattern: "^[A-Za-z0-9-]{1,10}$"
+                  description: ต้องส่งเมื่อคำขอเป็น ADD เท่านั้น
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/ApprovedRequest"
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  "/admin/requests/{id}/reject":
+    patch:
+      tags: [contribution]
+      operationId: rejectRequest
+      summary: ปฏิเสธคำขอพร้อมเหตุผล ข้อมูลถ้ำไม่เปลี่ยน
+      x-requirements: [FR-06.11]
+      x-roles: [ADMIN]
+      x-terms-required: true
+      x-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                request_review_note:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+              required: [request_review_note]
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/RejectedRequest"
+                required: [success, data]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/ServerError"
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: jwt
+      description: JWT ใน httpOnly cookie (ADR-02)
+  parameters:
+    CaveCode:
+      name: code
+      in: path
+      required: true
+      description: รหัสถ้ำ เช่น TN0002
+      schema:
+        type: string
+        maxLength: 10
+    UserId:
+      name: id
+      in: path
+      required: true
+      description: user_id
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+    RequestId:
+      name: id
+      in: path
+      required: true
+      description: request_id
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+    ImageId:
+      name: id
+      in: path
+      required: true
+      description: image_id หรือ request_image_id
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+    VisitId:
+      name: id
+      in: path
+      required: true
+      description: visit_id
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+    Username:
+      name: username
+      in: path
+      required: true
+      description: username ของสมาชิก
+      schema:
+        type: string
+        maxLength: 50
+  responses:
+    BadRequest:
+      description: ข้อมูลไม่ครบ ผิดรูปแบบ หรือผิดเงื่อนไขของรายการ
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: cave_code is required to approve a new cave
+    Unauthorized:
+      description: "ไม่มี token, token ไม่ถูกต้องหรือหมดอายุ หรือชื่อผู้ใช้/รหัสผ่านผิด"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "No token, unauthorized"
+    Forbidden:
+      description: "บัญชีไม่อยู่ในสถานะ ACTIVE, บทบาทไม่มีสิทธิ์ หรือยังไม่ยอมรับข้อกำหนด"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: Terms not accepted
+    NotFound:
+      description: ไม่พบข้อมูล ถูกลบแล้ว หรือไม่ใช่ของผู้เรียก
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: Cave not found
+    Conflict:
+      description: ขัดกับสถานะปัจจุบัน เช่น รหัสซ้ำ หรือคำขอถูกตรวจแล้ว
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: Request was already approved
+    TooManyRequests:
+      description: ลองผิดเกินกำหนด ถูกบล็อก 15 นาที
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: Too many attempts. Try again in 15 minutes
+      headers:
+        Retry-After:
+          description: จำนวนวินาทีที่ต้องรอ
+          schema:
+            type: integer
+    ServerError:
+      description: ข้อผิดพลาดภายใน
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: Internal server error
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+      description: รูปแบบข้อผิดพลาดเดียวกันทุก endpoint
+    LoginInput:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+      required: [username, password]
+    CodeInput:
+      type: object
+      properties:
+        username:
+          type: string
+        code:
+          type: string
+        password:
+          type: string
+          format: password
+          minLength: 8
+      required: [username, code, password]
+    InviteInput:
+      type: object
+      properties:
+        username:
+          type: string
+          maxLength: 50
+        displayName:
+          type: [string, "null"]
+          maxLength: 100
+        role:
+          type: string
+          enum: [MEMBER, CONTRIBUTOR, ADMIN]
+          default: MEMBER
+      required: [username]
+    SafeUser:
+      type: object
+      properties:
+        user_id:
+          type: integer
+        user_username:
+          type: string
+        user_display_name:
+          type: [string, "null"]
+        user_role:
+          type: string
+          enum: [MEMBER, CONTRIBUTOR, ADMIN]
+        user_status:
+          type: string
+          enum: [PENDING, ACTIVE, SUSPENDED, REVOKED]
+      required: [user_id, user_username, user_display_name, user_role, user_status]
+    AdminUser:
+      type: object
+      properties:
+        user_id:
+          type: integer
+        user_username:
+          type: string
+        user_display_name:
+          type: [string, "null"]
+        user_role:
+          type: string
+          enum: [MEMBER, CONTRIBUTOR, ADMIN]
+        user_status:
+          type: string
+          enum: [PENDING, ACTIVE, SUSPENDED, REVOKED]
+        user_created_at:
+          type: string
+          format: date-time
+      required: [user_id, user_username, user_display_name, user_role, user_status, user_created_at]
+    Session:
+      type: object
+      properties:
+        user_id:
+          type: integer
+        user_username:
+          type: string
+        user_display_name:
+          type: [string, "null"]
+        user_role:
+          type: string
+          enum: [MEMBER, CONTRIBUTOR, ADMIN]
+        terms_accepted:
+          type: boolean
+      required: [user_id, user_username, user_display_name, user_role, terms_accepted]
+    Terms:
+      type: object
+      properties:
+        terms_id:
+          type: integer
+        terms_version:
+          type: string
+        terms_content:
+          type: string
+        terms_published_at:
+          type: string
+          format: date-time
+      required: [terms_id, terms_version, terms_content, terms_published_at]
+    Cave:
+      type: object
+      properties:
+        cave_id:
+          type: integer
+        cave_code:
+          type: string
+          maxLength: 10
+        cave_name:
+          type: [string, "null"]
+        cave_tags:
+          type: [array, "null"]
+          items:
+            type: string
+        cave_exploration_status:
+          type: [string, "null"]
+          enum: [FINISHED, IN_EXPLORATION, FOUND_NOT_EXPLORED, UNKNOWN, null]
+        cave_locality:
+          type: [string, "null"]
+        cave_province:
+          type: [string, "null"]
+        cave_synonym:
+          type: [array, "null"]
+          items:
+            type: string
+        cave_latitude:
+          type: [string, "null"]
+          description: "ค่า DECIMAL ส่งเป็นข้อความ เช่น \"120.5000\" หน้าเว็บแปลงด้วย Number()"
+        cave_longitude:
+          type: [string, "null"]
+          description: "ค่า DECIMAL ส่งเป็นข้อความ เช่น \"120.5000\" หน้าเว็บแปลงด้วย Number()"
+        cave_depth:
+          type: [string, "null"]
+          description: "ค่า DECIMAL ส่งเป็นข้อความ เช่น \"120.5000\" หน้าเว็บแปลงด้วย Number()"
+        cave_length:
+          type: [string, "null"]
+          description: "ค่า DECIMAL ส่งเป็นข้อความ เช่น \"120.5000\" หน้าเว็บแปลงด้วย Number()"
+        cave_perspect:
+          type: [string, "null"]
+          enum: [UNKNOWN, NONE, LIMITED, BIG, GOOD, null]
+        cave_airflow:
+          type: [string, "null"]
+        cave_history:
+          type: [string, "null"]
+        cave_position:
+          type: [string, "null"]
+        cave_description:
+          type: [string, "null"]
+        cave_accessibility:
+          type: [string, "null"]
+        cave_geo_hydro:
+          type: [string, "null"]
+        cave_land_status:
+          type: string
+          enum: [OPEN, RESTRICTED, PERMIT_REQUIRED, CLOSED, UNKNOWN]
+        cave_land_status_note:
+          type: [string, "null"]
+        cave_difficulty:
+          type: [string, "null"]
+          enum: [BEGINNER, INTERMEDIATE, HARD, null]
+        cave_risk:
+          type: [string, "null"]
+        cave_condition:
+          type: [string, "null"]
+        cave_required_skills:
+          type: [array, "null"]
+          items:
+            type: string
+        cave_thumbnail_image_id:
+          type: [integer, "null"]
+        cave_beginner_recommended_at:
+          type: [string, "null"]
+          format: date-time
+        cave_map_mime:
+          type: [string, "null"]
+        cave_map_size:
+          type: [integer, "null"]
+        cave_map_source_url:
+          type: [string, "null"]
+        cave_map_uploaded_by:
+          type: [integer, "null"]
+        cave_map_uploaded_at:
+          type: [string, "null"]
+          format: date-time
+        cave_deleted_at:
+          type: [string, "null"]
+          format: date-time
+        cave_updated_at:
+          type: string
+          format: date-time
+        has_map:
+          type: boolean
+      required: [cave_id, cave_code, cave_name, cave_tags, cave_exploration_status, cave_locality, cave_province, cave_synonym, cave_latitude, cave_longitude, cave_depth, cave_length, cave_perspect, cave_airflow, cave_history, cave_position, cave_description, cave_accessibility, cave_geo_hydro, cave_land_status, cave_land_status_note, cave_difficulty, cave_risk, cave_condition, cave_required_skills, cave_thumbnail_image_id, cave_beginner_recommended_at, cave_map_mime, cave_map_size, cave_map_source_url, cave_map_uploaded_by, cave_map_uploaded_at, cave_deleted_at, cave_updated_at, has_map]
+    MapCave:
+      type: object
+      properties:
+        cave_code:
+          type: string
+          maxLength: 10
+        cave_name:
+          type: [string, "null"]
+        cave_exploration_status:
+          type: [string, "null"]
+          enum: [FINISHED, IN_EXPLORATION, FOUND_NOT_EXPLORED, UNKNOWN, null]
+        cave_tags:
+          type: [array, "null"]
+          items:
+            type: string
+        cave_locality:
+          type: [string, "null"]
+        cave_province:
+          type: [string, "null"]
+        cave_latitude:
+          type: [string, "null"]
+          description: "ค่า DECIMAL ส่งเป็นข้อความ เช่น \"120.5000\" หน้าเว็บแปลงด้วย Number()"
+        cave_longitude:
+          type: [string, "null"]
+          description: "ค่า DECIMAL ส่งเป็นข้อความ เช่น \"120.5000\" หน้าเว็บแปลงด้วย Number()"
+        cave_depth:
+          type: [string, "null"]
+          description: "ค่า DECIMAL ส่งเป็นข้อความ เช่น \"120.5000\" หน้าเว็บแปลงด้วย Number()"
+        cave_length:
+          type: [string, "null"]
+          description: "ค่า DECIMAL ส่งเป็นข้อความ เช่น \"120.5000\" หน้าเว็บแปลงด้วย Number()"
+        cave_perspect:
+          type: [string, "null"]
+          enum: [UNKNOWN, NONE, LIMITED, BIG, GOOD, null]
+        cave_land_status:
+          type: string
+          enum: [OPEN, RESTRICTED, PERMIT_REQUIRED, CLOSED, UNKNOWN]
+        cave_difficulty:
+          type: [string, "null"]
+          enum: [BEGINNER, INTERMEDIATE, HARD, null]
+        thumbnail_image_id:
+          type: [integer, "null"]
+      required: [cave_code, cave_name, cave_exploration_status, cave_tags, cave_locality, cave_province, cave_latitude, cave_longitude, cave_depth, cave_length, cave_perspect, cave_land_status, cave_difficulty, thumbnail_image_id]
+    HomeCave:
+      type: object
+      properties:
+        cave_code:
+          type: string
+          maxLength: 10
+        cave_name:
+          type: [string, "null"]
+        cave_province:
+          type: [string, "null"]
+        cave_length:
+          type: [string, "null"]
+          description: "ค่า DECIMAL ส่งเป็นข้อความ เช่น \"120.5000\" หน้าเว็บแปลงด้วย Number()"
+        cave_depth:
+          type: [string, "null"]
+          description: "ค่า DECIMAL ส่งเป็นข้อความ เช่น \"120.5000\" หน้าเว็บแปลงด้วย Number()"
+        cave_land_status:
+          type: string
+          enum: [OPEN, RESTRICTED, PERMIT_REQUIRED, CLOSED, UNKNOWN]
+        cave_difficulty:
+          type: [string, "null"]
+          enum: [BEGINNER, INTERMEDIATE, HARD, null]
+        cave_beginner_recommended_at:
+          type: [string, "null"]
+          format: date-time
+          description: มีเฉพาะรายการ beginner
+        added_at:
+          type: string
+          format: date-time
+          description: มีเฉพาะรายการ recent
+      required: [cave_code, cave_name, cave_province, cave_length, cave_depth, cave_land_status, cave_difficulty]
+    Suggestion:
+      type: object
+      properties:
+        cave_code:
+          type: string
+          maxLength: 10
+        cave_name:
+          type: [string, "null"]
+        cave_length:
+          type: [string, "null"]
+          description: "ค่า DECIMAL ส่งเป็นข้อความ เช่น \"120.5000\" หน้าเว็บแปลงด้วย Number()"
+        cave_depth:
+          type: [string, "null"]
+          description: "ค่า DECIMAL ส่งเป็นข้อความ เช่น \"120.5000\" หน้าเว็บแปลงด้วย Number()"
+        cave_province:
+          type: [string, "null"]
+        thumbnail_image_id:
+          type: [integer, "null"]
+      required: [cave_code, cave_name, cave_length, cave_depth, cave_province, thumbnail_image_id]
+    NearbyCave:
+      type: object
+      properties:
+        cave_code:
+          type: string
+          maxLength: 10
+        cave_name:
+          type: [string, "null"]
+        cave_province:
+          type: [string, "null"]
+        cave_latitude:
+          type: [string, "null"]
+          description: "ค่า DECIMAL ส่งเป็นข้อความ เช่น \"120.5000\" หน้าเว็บแปลงด้วย Number()"
+        cave_longitude:
+          type: [string, "null"]
+          description: "ค่า DECIMAL ส่งเป็นข้อความ เช่น \"120.5000\" หน้าเว็บแปลงด้วย Number()"
+        cave_land_status:
+          type: string
+          enum: [OPEN, RESTRICTED, PERMIT_REQUIRED, CLOSED, UNKNOWN]
+        distance_km:
+          type: string
+          description: ระยะทาง Haversine ทศนิยม 2 ตำแหน่ง ไม่เกิน 10.00
+      required: [cave_code, cave_name, cave_province, cave_latitude, cave_longitude, cave_land_status, distance_km]
+    CaveDetail:
+      allOf:
+        - $ref: "#/components/schemas/Cave"
+        - type: object
+          properties:
+            thumbnail_image_id:
+              type: [integer, "null"]
+            images:
+              type: array
+              items:
+                type: object
+                properties:
+                  image_id:
+                    type: integer
+                  image_mime:
+                    type: string
+                  image_created_at:
+                    type: string
+                    format: date-time
+                required: [image_id, image_mime, image_created_at]
+            nearby:
+              type: array
+              items:
+                $ref: "#/components/schemas/NearbyCave"
+              maxItems: 10
+            visits:
+              type: object
+              properties:
+                total_visits:
+                  type: integer
+                total_visitors:
+                  type: integer
+                visitors:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      user_username:
+                        type: string
+                      user_display_name:
+                        type: [string, "null"]
+                      visit_count:
+                        type: integer
+                    required: [user_username, user_display_name, visit_count]
+                  description: "เรียงจากมากไปน้อย ไม่มีวันที่ (FR-08.03, BRL-11)"
+                  x-status: planned
+              required: [total_visits, total_visitors]
+            is_favorite:
+              type: boolean
+          required: [thumbnail_image_id, images, nearby, visits, is_favorite]
+    AdminCave:
+      type: object
+      properties:
+        cave_code:
+          type: string
+          maxLength: 10
+        cave_name:
+          type: [string, "null"]
+        cave_province:
+          type: [string, "null"]
+        cave_length:
+          type: [string, "null"]
+          description: "ค่า DECIMAL ส่งเป็นข้อความ เช่น \"120.5000\" หน้าเว็บแปลงด้วย Number()"
+        cave_depth:
+          type: [string, "null"]
+          description: "ค่า DECIMAL ส่งเป็นข้อความ เช่น \"120.5000\" หน้าเว็บแปลงด้วย Number()"
+        cave_land_status:
+          type: string
+          enum: [OPEN, RESTRICTED, PERMIT_REQUIRED, CLOSED, UNKNOWN]
+        cave_difficulty:
+          type: [string, "null"]
+          enum: [BEGINNER, INTERMEDIATE, HARD, null]
+        cave_beginner_recommended_at:
+          type: [string, "null"]
+          format: date-time
+        cave_updated_at:
+          type: string
+          format: date-time
+        cave_deleted_at:
+          type: [string, "null"]
+          format: date-time
+      required: [cave_code, cave_name, cave_province, cave_length, cave_depth, cave_land_status, cave_difficulty, cave_beginner_recommended_at, cave_updated_at, cave_deleted_at]
+    CaveCreateInput:
+      type: object
+      properties:
+        cave_code:
+          type: string
+          pattern: "^[A-Za-z0-9-]{1,10}$"
+          description: ระบบแปลงเป็นตัวพิมพ์ใหญ่
+        cave_name:
+          type: string
+          minLength: 1
+          maxLength: 50
+        cave_tags:
+          type: [array, "null"]
+          items:
+            type: string
+            maxLength: 50
+          maxItems: 20
+        cave_exploration_status:
+          type: [string, "null"]
+          enum: [FINISHED, IN_EXPLORATION, FOUND_NOT_EXPLORED, UNKNOWN, null]
+        cave_locality:
+          type: [string, "null"]
+          maxLength: 50
+        cave_province:
+          type: [string, "null"]
+          description: ชื่อภาษาอังกฤษของ 1 ใน 77 จังหวัด
+        cave_synonym:
+          type: [array, "null"]
+          items:
+            type: string
+            maxLength: 100
+          maxItems: 20
+        cave_latitude:
+          type: [number, "null"]
+          minimum: -90
+          maximum: 90
+        cave_longitude:
+          type: [number, "null"]
+          minimum: -180
+          maximum: 180
+        cave_depth:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 9999.99
+        cave_length:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 99999.99
+        cave_perspect:
+          type: [string, "null"]
+          enum: [UNKNOWN, NONE, LIMITED, BIG, GOOD, null]
+        cave_airflow:
+          type: [string, "null"]
+          maxLength: 255
+        cave_history:
+          type: [string, "null"]
+          maxLength: 5000
+        cave_position:
+          type: [string, "null"]
+          maxLength: 5000
+        cave_description:
+          type: [string, "null"]
+          maxLength: 5000
+        cave_accessibility:
+          type: [string, "null"]
+          maxLength: 255
+        cave_geo_hydro:
+          type: [string, "null"]
+          maxLength: 5000
+        cave_land_status:
+          type: string
+          enum: [OPEN, RESTRICTED, PERMIT_REQUIRED, CLOSED, UNKNOWN]
+          default: UNKNOWN
+        cave_land_status_note:
+          type: [string, "null"]
+          maxLength: 2000
+        cave_difficulty:
+          type: [string, "null"]
+          enum: [BEGINNER, INTERMEDIATE, HARD, null]
+        cave_risk:
+          type: [string, "null"]
+          maxLength: 2000
+        cave_condition:
+          type: [string, "null"]
+          maxLength: 2000
+        cave_required_skills:
+          type: [array, "null"]
+          items:
+            type: string
+            maxLength: 50
+          maxItems: 20
+      required: [cave_code, cave_name]
+      additionalProperties: false
+    CaveUpdateInput:
+      type: object
+      properties:
+        cave_name:
+          type: string
+          minLength: 1
+          maxLength: 50
+        cave_tags:
+          type: [array, "null"]
+          items:
+            type: string
+            maxLength: 50
+          maxItems: 20
+        cave_exploration_status:
+          type: [string, "null"]
+          enum: [FINISHED, IN_EXPLORATION, FOUND_NOT_EXPLORED, UNKNOWN, null]
+        cave_locality:
+          type: [string, "null"]
+          maxLength: 50
+        cave_province:
+          type: [string, "null"]
+          description: ชื่อภาษาอังกฤษของ 1 ใน 77 จังหวัด
+        cave_synonym:
+          type: [array, "null"]
+          items:
+            type: string
+            maxLength: 100
+          maxItems: 20
+        cave_latitude:
+          type: [number, "null"]
+          minimum: -90
+          maximum: 90
+        cave_longitude:
+          type: [number, "null"]
+          minimum: -180
+          maximum: 180
+        cave_depth:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 9999.99
+        cave_length:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 99999.99
+        cave_perspect:
+          type: [string, "null"]
+          enum: [UNKNOWN, NONE, LIMITED, BIG, GOOD, null]
+        cave_airflow:
+          type: [string, "null"]
+          maxLength: 255
+        cave_history:
+          type: [string, "null"]
+          maxLength: 5000
+        cave_position:
+          type: [string, "null"]
+          maxLength: 5000
+        cave_description:
+          type: [string, "null"]
+          maxLength: 5000
+        cave_accessibility:
+          type: [string, "null"]
+          maxLength: 255
+        cave_geo_hydro:
+          type: [string, "null"]
+          maxLength: 5000
+        cave_land_status:
+          type: string
+          enum: [OPEN, RESTRICTED, PERMIT_REQUIRED, CLOSED, UNKNOWN]
+        cave_land_status_note:
+          type: [string, "null"]
+          maxLength: 2000
+        cave_difficulty:
+          type: [string, "null"]
+          enum: [BEGINNER, INTERMEDIATE, HARD, null]
+        cave_risk:
+          type: [string, "null"]
+          maxLength: 2000
+        cave_condition:
+          type: [string, "null"]
+          maxLength: 2000
+        cave_required_skills:
+          type: [array, "null"]
+          items:
+            type: string
+            maxLength: 50
+          maxItems: 20
+      minProperties: 1
+      additionalProperties: false
+    CaveDeleted:
+      type: object
+      properties:
+        cave_id:
+          type: integer
+        cave_code:
+          type: string
+          maxLength: 10
+        cave_name:
+          type: [string, "null"]
+        cave_deleted_at:
+          type: [string, "null"]
+          format: date-time
+      required: [cave_id, cave_code, cave_name, cave_deleted_at]
+    Recommendation:
+      type: object
+      properties:
+        cave_code:
+          type: string
+          maxLength: 10
+        cave_name:
+          type: [string, "null"]
+        cave_beginner_recommended_at:
+          type: [string, "null"]
+          format: date-time
+      required: [cave_code, cave_name, cave_beginner_recommended_at]
+    CaveImage:
+      type: object
+      properties:
+        image_id:
+          type: integer
+        image_cave_id:
+          type: integer
+        image_mime:
+          type: string
+        image_size:
+          type: integer
+        image_created_at:
+          type: string
+          format: date-time
+      required: [image_id, image_cave_id, image_mime, image_size, image_created_at]
+    CaveMapInfo:
+      type: object
+      properties:
+        cave_code:
+          type: string
+          maxLength: 10
+        cave_map_mime:
+          type: [string, "null"]
+        cave_map_size:
+          type: [integer, "null"]
+        cave_map_source_url:
+          type: [string, "null"]
+        cave_map_uploaded_at:
+          type: [string, "null"]
+          format: date-time
+      required: [cave_code, cave_map_mime, cave_map_size, cave_map_source_url, cave_map_uploaded_at]
+    ChangelogEntry:
+      type: object
+      properties:
+        changelog_id:
+          type: integer
+        changelog_action:
+          type: string
+          enum: [ADD, EDIT, DELETE, RESTORE]
+        changelog_changes:
+          type: object
+          description: เฉพาะฟิลด์ที่เปลี่ยน
+          additionalProperties:
+            type: object
+            properties:
+              old: {}
+              new: {}
+        changelog_images_added:
+          type: integer
+        changelog_request_id:
+          type: [integer, "null"]
+        changelog_created_at:
+          type: string
+          format: date-time
+        submitted_by:
+          type: string
+        approved_by:
+          type: [string, "null"]
+      required: [changelog_id, changelog_action, changelog_changes, changelog_images_added, changelog_request_id, changelog_created_at, submitted_by, approved_by]
+    AddRequestInput:
+      type: object
+      properties:
+        request_type:
+          const: ADD
+        request_data:
+          type: object
+          properties:
+            cave_name:
+              type: string
+              minLength: 1
+              maxLength: 50
+            cave_tags:
+              type: [array, "null"]
+              items:
+                type: string
+                maxLength: 50
+              maxItems: 20
+            cave_exploration_status:
+              type: [string, "null"]
+              enum: [FINISHED, IN_EXPLORATION, FOUND_NOT_EXPLORED, UNKNOWN, null]
+            cave_locality:
+              type: [string, "null"]
+              maxLength: 50
+            cave_province:
+              type: string
+              description: ชื่อภาษาอังกฤษของ 1 ใน 77 จังหวัด
+            cave_synonym:
+              type: [array, "null"]
+              items:
+                type: string
+                maxLength: 100
+              maxItems: 20
+            cave_latitude:
+              type: [number, "null"]
+              minimum: -90
+              maximum: 90
+            cave_longitude:
+              type: [number, "null"]
+              minimum: -180
+              maximum: 180
+            cave_depth:
+              type: [number, "null"]
+              minimum: 0
+              maximum: 9999.99
+            cave_length:
+              type: [number, "null"]
+              minimum: 0
+              maximum: 99999.99
+            cave_perspect:
+              type: [string, "null"]
+              enum: [UNKNOWN, NONE, LIMITED, BIG, GOOD, null]
+            cave_airflow:
+              type: [string, "null"]
+              maxLength: 255
+            cave_history:
+              type: [string, "null"]
+              maxLength: 5000
+            cave_position:
+              type: [string, "null"]
+              maxLength: 5000
+            cave_description:
+              type: [string, "null"]
+              maxLength: 5000
+            cave_accessibility:
+              type: [string, "null"]
+              maxLength: 255
+            cave_geo_hydro:
+              type: [string, "null"]
+              maxLength: 5000
+            cave_land_status:
+              type: string
+              enum: [OPEN, RESTRICTED, PERMIT_REQUIRED, CLOSED, UNKNOWN]
+            cave_land_status_note:
+              type: [string, "null"]
+              maxLength: 2000
+            cave_difficulty:
+              type: [string, "null"]
+              enum: [BEGINNER, INTERMEDIATE, HARD, null]
+            cave_risk:
+              type: [string, "null"]
+              maxLength: 2000
+            cave_condition:
+              type: [string, "null"]
+              maxLength: 2000
+            cave_required_skills:
+              type: [array, "null"]
+              items:
+                type: string
+                maxLength: 50
+              maxItems: 20
+          required: [cave_name, cave_province]
+          additionalProperties: false
+        request_reason:
+          type: [string, "null"]
+          maxLength: 2000
+      required: [request_type, request_data]
+      additionalProperties: false
+    EditRequestInput:
+      type: object
+      properties:
+        request_type:
+          const: EDIT
+        cave_code:
+          type: string
+          maxLength: 10
+        request_data:
+          type: object
+          properties:
+            cave_name:
+              type: string
+              minLength: 1
+              maxLength: 50
+            cave_tags:
+              type: [array, "null"]
+              items:
+                type: string
+                maxLength: 50
+              maxItems: 20
+            cave_exploration_status:
+              type: [string, "null"]
+              enum: [FINISHED, IN_EXPLORATION, FOUND_NOT_EXPLORED, UNKNOWN, null]
+            cave_locality:
+              type: [string, "null"]
+              maxLength: 50
+            cave_province:
+              type: [string, "null"]
+              description: ชื่อภาษาอังกฤษของ 1 ใน 77 จังหวัด
+            cave_synonym:
+              type: [array, "null"]
+              items:
+                type: string
+                maxLength: 100
+              maxItems: 20
+            cave_latitude:
+              type: [number, "null"]
+              minimum: -90
+              maximum: 90
+            cave_longitude:
+              type: [number, "null"]
+              minimum: -180
+              maximum: 180
+            cave_depth:
+              type: [number, "null"]
+              minimum: 0
+              maximum: 9999.99
+            cave_length:
+              type: [number, "null"]
+              minimum: 0
+              maximum: 99999.99
+            cave_perspect:
+              type: [string, "null"]
+              enum: [UNKNOWN, NONE, LIMITED, BIG, GOOD, null]
+            cave_airflow:
+              type: [string, "null"]
+              maxLength: 255
+            cave_history:
+              type: [string, "null"]
+              maxLength: 5000
+            cave_position:
+              type: [string, "null"]
+              maxLength: 5000
+            cave_description:
+              type: [string, "null"]
+              maxLength: 5000
+            cave_accessibility:
+              type: [string, "null"]
+              maxLength: 255
+            cave_geo_hydro:
+              type: [string, "null"]
+              maxLength: 5000
+            cave_land_status:
+              type: string
+              enum: [OPEN, RESTRICTED, PERMIT_REQUIRED, CLOSED, UNKNOWN]
+            cave_land_status_note:
+              type: [string, "null"]
+              maxLength: 2000
+            cave_difficulty:
+              type: [string, "null"]
+              enum: [BEGINNER, INTERMEDIATE, HARD, null]
+            cave_risk:
+              type: [string, "null"]
+              maxLength: 2000
+            cave_condition:
+              type: [string, "null"]
+              maxLength: 2000
+            cave_required_skills:
+              type: [array, "null"]
+              items:
+                type: string
+                maxLength: 50
+              maxItems: 20
+          description: "ส่ง {} ได้เมื่อเสนอเฉพาะรูปภาพ"
+          additionalProperties: false
+        request_reason:
+          type: [string, "null"]
+          maxLength: 2000
+      required: [request_type, cave_code, request_data]
+      additionalProperties: false
+    DeleteRequestInput:
+      type: object
+      properties:
+        request_type:
+          const: DELETE
+        cave_code:
+          type: string
+          maxLength: 10
+        request_reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required: [request_type, cave_code, request_reason]
+      additionalProperties: false
+    ChangeRequestInput:
+      oneOf:
+        - $ref: "#/components/schemas/AddRequestInput"
+        - $ref: "#/components/schemas/EditRequestInput"
+        - $ref: "#/components/schemas/DeleteRequestInput"
+    ChangeRequest:
+      type: object
+      properties:
+        request_id:
+          type: integer
+        request_type:
+          type: string
+          enum: [ADD, EDIT, DELETE]
+        request_cave_id:
+          type: [integer, "null"]
+        request_data:
+          type: [object, "null"]
+        request_reason:
+          type: [string, "null"]
+        request_status:
+          type: string
+          enum: [PENDING, APPROVED, REJECTED]
+        request_created_at:
+          type: string
+          format: date-time
+      required: [request_id, request_type, request_cave_id, request_data, request_reason, request_status, request_created_at]
+    RequestImage:
+      type: object
+      properties:
+        request_image_id:
+          type: integer
+        request_image_request_id:
+          type: integer
+        request_image_mime:
+          type: string
+        request_image_size:
+          type: integer
+        request_image_created_at:
+          type: string
+          format: date-time
+      required: [request_image_id, request_image_request_id, request_image_mime, request_image_size, request_image_created_at]
+    RequestSummary:
+      type: object
+      properties:
+        request_id:
+          type: integer
+        request_type:
+          type: string
+          enum: [ADD, EDIT, DELETE]
+        request_status:
+          type: string
+          enum: [PENDING, APPROVED, REJECTED]
+        request_reason:
+          type: [string, "null"]
+        request_created_at:
+          type: string
+          format: date-time
+        cave_code:
+          type: [string, "null"]
+        cave_name:
+          type: [string, "null"]
+        submitted_by:
+          type: string
+        image_count:
+          type: integer
+      required: [request_id, request_type, request_status, request_reason, request_created_at, cave_code, cave_name, submitted_by, image_count]
+    RequestDetail:
+      type: object
+      properties:
+        request_id:
+          type: integer
+        request_type:
+          type: string
+          enum: [ADD, EDIT, DELETE]
+        request_cave_id:
+          type: [integer, "null"]
+        request_data:
+          type: [object, "null"]
+        request_reason:
+          type: [string, "null"]
+        request_status:
+          type: string
+          enum: [PENDING, APPROVED, REJECTED]
+        request_submitted_by:
+          type: integer
+        request_reviewed_by:
+          type: [integer, "null"]
+        request_reviewed_at:
+          type: [string, "null"]
+          format: date-time
+        request_review_note:
+          type: [string, "null"]
+        request_created_at:
+          type: string
+          format: date-time
+        submitted_by:
+          type: string
+        reviewed_by:
+          type: [string, "null"]
+        current_cave:
+          type: [object, "null"]
+          description: ข้อมูลถ้ำขณะเปิดดู null เมื่อเป็น ADD
+        images:
+          type: array
+          items:
+            type: object
+            properties:
+              request_image_id:
+                type: integer
+              request_image_mime:
+                type: string
+            required: [request_image_id, request_image_mime]
+      required: [request_id, request_type, request_cave_id, request_data, request_reason, request_status, request_submitted_by, request_reviewed_by, request_reviewed_at, request_review_note, request_created_at, submitted_by, reviewed_by, current_cave, images]
+    ApprovedRequest:
+      type: object
+      properties:
+        request_id:
+          type: integer
+        request_type:
+          type: string
+          enum: [ADD, EDIT, DELETE]
+        request_cave_id:
+          type: integer
+        request_status:
+          const: APPROVED
+        request_reviewed_at:
+          type: string
+          format: date-time
+        cave_code:
+          type: string
+        changelog_id:
+          type: integer
+      required: [request_id, request_type, request_cave_id, request_status, request_reviewed_at, cave_code, changelog_id]
+    RejectedRequest:
+      type: object
+      properties:
+        request_id:
+          type: integer
+        request_type:
+          type: string
+          enum: [ADD, EDIT, DELETE]
+        request_status:
+          const: REJECTED
+        request_review_note:
+          type: string
+        request_reviewed_at:
+          type: string
+          format: date-time
+      required: [request_id, request_type, request_status, request_review_note, request_reviewed_at]
+    OwnProfile:
+      type: object
+      properties:
+        user_id:
+          type: integer
+        user_username:
+          type: string
+        user_display_name:
+          type: [string, "null"]
+        user_role:
+          type: string
+          enum: [MEMBER, CONTRIBUTOR, ADMIN]
+        user_bio:
+          type: [string, "null"]
+        user_is_public:
+          type: boolean
+        user_contacts:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                enum: [PHONE, LINE, FACEBOOK, INSTAGRAM, EMAIL, OTHER]
+              value:
+                type: string
+                maxLength: 200
+            required: [type, value]
+        user_created_at:
+          type: string
+          format: date-time
+        has_avatar:
+          type: boolean
+        visit_stats:
+          type: object
+          properties:
+            total_visits:
+              type: integer
+            total_caves:
+              type: integer
+          required: [total_visits, total_caves]
+      required: [user_id, user_username, user_display_name, user_role, user_bio, user_is_public, user_contacts, user_created_at, has_avatar, visit_stats]
+    PublicProfile:
+      type: object
+      properties:
+        user_username:
+          type: string
+        user_display_name:
+          type: [string, "null"]
+        user_role:
+          type: string
+          enum: [MEMBER, CONTRIBUTOR, ADMIN]
+        user_bio:
+          type: [string, "null"]
+        user_is_public:
+          type: boolean
+        user_contacts:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                enum: [PHONE, LINE, FACEBOOK, INSTAGRAM, EMAIL, OTHER]
+              value:
+                type: string
+                maxLength: 200
+            required: [type, value]
+        user_created_at:
+          type: string
+          format: date-time
+        has_avatar:
+          type: boolean
+        visit_stats:
+          type: object
+          properties:
+            total_visits:
+              type: integer
+            total_caves:
+              type: integer
+          required: [total_visits, total_caves]
+        visited_caves:
+          type: array
+          items:
+            type: object
+            properties:
+              cave_code:
+                type: string
+              cave_name:
+                type: [string, "null"]
+              visit_count:
+                type: integer
+            required: [cave_code, cave_name, visit_count]
+          description: ถ้ำที่เคยเข้าพร้อมจำนวนครั้ง ไม่มีวันที่ (FR-08.08)
+          x-status: planned
+        user_id:
+          type: integer
+          description: เฉพาะเมื่อผู้เรียกเป็น ADMIN
+        user_status:
+          type: string
+          enum: [PENDING, ACTIVE, SUSPENDED, REVOKED]
+      required: [user_username, user_display_name, user_is_public, has_avatar]
+    ProfileInput:
+      type: object
+      properties:
+        user_display_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        user_bio:
+          type: [string, "null"]
+          maxLength: 500
+        user_is_public:
+          type: boolean
+        user_contacts:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                enum: [PHONE, LINE, FACEBOOK, INSTAGRAM, EMAIL, OTHER]
+              value:
+                type: string
+                maxLength: 200
+            required: [type, value]
+          maxItems: 10
+      minProperties: 1
+      additionalProperties: false
+    Visit:
+      type: object
+      properties:
+        visit_id:
+          type: integer
+        visit_date:
+          type: string
+          format: date
+        visit_note:
+          type: [string, "null"]
+        visit_created_at:
+          type: string
+          format: date-time
+        cave_code:
+          type: string
+        cave_name:
+          type: [string, "null"]
+        cave_province:
+          type: [string, "null"]
+        cave_is_deleted:
+          type: boolean
+      required: [visit_id, visit_date, visit_note, visit_created_at, cave_code, cave_name, cave_province, cave_is_deleted]
+    VisitCreated:
+      type: object
+      properties:
+        visit_id:
+          type: integer
+        visit_date:
+          type: string
+          format: date
+        visit_note:
+          type: [string, "null"]
+        visit_created_at:
+          type: string
+          format: date-time
+        cave_code:
+          type: string
+        cave_name:
+          type: [string, "null"]
+      required: [visit_id, visit_date, visit_note, visit_created_at, cave_code, cave_name]
+    VisitInput:
+      type: object
+      properties:
+        cave_code:
+          type: string
+          maxLength: 10
+        visit_date:
+          type: string
+          format: date
+          description: ไม่เป็นวันในอนาคต (เวลาไทย) และไม่ก่อน 1900-01-01
+        visit_note:
+          type: [string, "null"]
+          maxLength: 500
+      required: [cave_code, visit_date]
+      additionalProperties: false
+    Favorite:
+      type: object
+      properties:
+        cave_code:
+          type: string
+          maxLength: 10
+        cave_name:
+          type: [string, "null"]
+        cave_province:
+          type: [string, "null"]
+        cave_length:
+          type: [string, "null"]
+          description: "ค่า DECIMAL ส่งเป็นข้อความ เช่น \"120.5000\" หน้าเว็บแปลงด้วย Number()"
+        cave_depth:
+          type: [string, "null"]
+          description: "ค่า DECIMAL ส่งเป็นข้อความ เช่น \"120.5000\" หน้าเว็บแปลงด้วย Number()"
+        cave_land_status:
+          type: string
+          enum: [OPEN, RESTRICTED, PERMIT_REQUIRED, CLOSED, UNKNOWN]
+        cave_difficulty:
+          type: [string, "null"]
+          enum: [BEGINNER, INTERMEDIATE, HARD, null]
+        thumbnail_image_id:
+          type: [integer, "null"]
+        favorite_created_at:
+          type: string
+          format: date-time
+      required: [cave_code, cave_name, cave_province, cave_length, cave_depth, cave_land_status, cave_difficulty, thumbnail_image_id, favorite_created_at]
+    FavoriteState:
+      type: object
+      properties:
+        cave_code:
+          type: string
+        is_favorite:
+          type: boolean
+      required: [cave_code, is_favorite]
+    TripInput:
+      type: object
+      properties:
+        leader:
+          type: object
+          properties:
+            name:
+              type: string
+              minLength: 1
+              maxLength: 100
+            phone:
+              type: string
+              pattern: "^[+(]?[0-9][0-9 ()-]{5,24}$"
+          required: [name, phone]
+        members:
+          type: array
+          items:
+            type: string
+            maxLength: 100
+          maxItems: 30
+          default: []
+        cave_code:
+          type: string
+          maxLength: 10
+          description: ถ้ำในระบบ
+        cave_name:
+          type: string
+          maxLength: 100
+          description: ถ้ำที่ไม่มีในระบบ
+        cave_location:
+          type: string
+          maxLength: 300
+          description: ใช้คู่กับ cave_name
+        entry_at:
+          type: string
+          pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+          description: "เวลาประเทศไทย รูปแบบ YYYY-MM-DDTHH:mm"
+        exit_at:
+          type: string
+          pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+          description: "เวลาประเทศไทย รูปแบบ YYYY-MM-DDTHH:mm"
+        callout_at:
+          type: string
+          pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+          description: "เวลาประเทศไทย รูปแบบ YYYY-MM-DDTHH:mm"
+        meeting_point:
+          type: string
+          minLength: 1
+          maxLength: 500
+        emergency_contact:
+          type: object
+          properties:
+            name:
+              type: string
+              minLength: 1
+              maxLength: 100
+            phone:
+              type: string
+              pattern: "^[+(]?[0-9][0-9 ()-]{5,24}$"
+          required: [name, phone]
+      required: [leader, entry_at, exit_at, callout_at, meeting_point, emergency_contact]
+      oneOf:
+        - required: [cave_code]
+        - required: [cave_name, cave_location]
+      description: exit_at หลัง entry_at · callout_at ไม่ก่อน exit_at และต้องเป็นอนาคต
+      additionalProperties: false
+    Stats:
+      type: object
+      properties:
+        caves:
+          type: object
+          properties:
+            live:
+              type: integer
+            deleted:
+              type: integer
+          required: [live, deleted]
+        users:
+          type: object
+          properties:
+            active:
+              type: integer
+            pending:
+              type: integer
+            suspended:
+              type: integer
+            revoked:
+              type: integer
+          required: [active, pending, suspended, revoked]
+        requests:
+          type: object
+          properties:
+            pending:
+              type: integer
+          required: [pending]
+      required: [caves, users, requests]
